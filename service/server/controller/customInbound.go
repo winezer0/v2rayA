@@ -57,8 +57,9 @@ func PostCustomInbound(ctx *gin.Context) {
 		common.ResponseError(ctx, badRequest("custom inbound", fmt.Errorf("request body is not a valid custom inbound object: %v", err)))
 		return
 	}
-	if ci.Protocol != "socks" && ci.Protocol != "http" {
-		common.ResponseError(ctx, common.Coded("CUSTOM_INBOUND_INVALID", logError(fmt.Errorf("protocol %q is not supported; use socks or http", ci.Protocol)), map[string]interface{}{
+	ci.Protocol = strings.ToLower(strings.TrimSpace(ci.Protocol))
+	if ci.Protocol != "socks" && ci.Protocol != "http" && ci.Protocol != "shadowsocks" {
+		common.ResponseError(ctx, common.Coded("CUSTOM_INBOUND_INVALID", logError(fmt.Errorf("protocol %q is not supported; use socks, http or shadowsocks", ci.Protocol)), map[string]interface{}{
 			"field": "protocol",
 			"value": ci.Protocol,
 		}))
@@ -84,13 +85,36 @@ func PostCustomInbound(ctx *gin.Context) {
 		common.ResponseError(ctx, logError(fmt.Errorf("tag is required")))
 		return
 	}
-	// Proxy authentication is optional, but half of it is a configuration
-	// mistake that would silently leave the port open.
-	if (ci.Username == "") != (ci.Password == "") {
-		common.ResponseError(ctx, common.Coded("CUSTOM_INBOUND_INVALID", logError(fmt.Errorf("inbound %q needs both a username and a password, or neither", ci.Tag)), map[string]interface{}{
-			"field": "username",
-		}))
-		return
+	if ci.Protocol == "shadowsocks" {
+		ci.Method = strings.ToLower(strings.TrimSpace(ci.Method))
+		if !configure.IsSupportedSSInboundMethod(ci.Method) {
+			common.ResponseError(ctx, common.Coded("CUSTOM_INBOUND_INVALID", logError(fmt.Errorf("inbound %q uses an unsupported Shadowsocks method %q", ci.Tag, ci.Method)), map[string]interface{}{
+				"field": "method",
+				"value": ci.Method,
+			}))
+			return
+		}
+		if !configure.IsValidSSInboundPassword(ci.Method, ci.Password) {
+			common.ResponseError(ctx, common.Coded("CUSTOM_INBOUND_INVALID", logError(fmt.Errorf("inbound %q has an invalid Shadowsocks password for method %q", ci.Tag, ci.Method)), map[string]interface{}{
+				"field": "password",
+			}))
+			return
+		}
+		if ci.Username != "" {
+			common.ResponseError(ctx, common.Coded("CUSTOM_INBOUND_INVALID", logError(fmt.Errorf("inbound %q does not use a username for Shadowsocks authentication", ci.Tag)), map[string]interface{}{
+				"field": "username",
+			}))
+			return
+		}
+	} else {
+		// Proxy authentication is optional for SOCKS and HTTP, but half of it
+		// is a configuration mistake that would silently leave the port open.
+		if (ci.Username == "") != (ci.Password == "") {
+			common.ResponseError(ctx, common.Coded("CUSTOM_INBOUND_INVALID", logError(fmt.Errorf("inbound %q needs both a username and a password, or neither", ci.Tag)), map[string]interface{}{
+				"field": "username",
+			}))
+			return
+		}
 	}
 
 	// Validate outbound binding

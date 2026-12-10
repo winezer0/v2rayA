@@ -124,8 +124,11 @@ export interface Ports {
 /** configure.CustomInbound */
 export interface CustomInbound {
   tag: string;
-  protocol: "socks" | "http";
+  protocol: "socks" | "http" | "shadowsocks";
   port: number;
+  method?: string;
+  udp?: boolean;
+  allowLANConn?: boolean;
   outbound: string;
   outboundType: "direct" | "routingA" | string;
   routingARules: string;

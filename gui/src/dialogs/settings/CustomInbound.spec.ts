@@ -124,6 +124,39 @@ describe("the custom inbound dialog", () => {
     });
   });
 
+  test("adds a Shadowsocks inbound with independent UDP and LAN settings", async () => {
+    const w = mountWithApp(CustomInboundDialog);
+    await flushPromises();
+    await w.get('input[name="tag"]').setValue("ss-lan");
+    await w.get('input[name="port"]').setValue("10803");
+    select(w, en.customInbound.protocol, "shadowsocks");
+    await flushPromises();
+    await w.get('input[name="password"]').setValue("test-password");
+
+    const checks = w.findAllComponents({ name: "VCheckbox" });
+    checks.find((check) => check.props("label") === en.customInbound.udp)!
+      .vm.$emit("update:modelValue", false);
+    checks.find((check) => check.props("label") === en.customInbound.allowLAN)!
+      .vm.$emit("update:modelValue", true);
+    await flushPromises();
+    await w.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(api.postCustomInbound).toHaveBeenCalledWith({
+      tag: "ss-lan",
+      protocol: "shadowsocks",
+      port: 10803,
+      outbound: "PROXY",
+      outboundType: "direct",
+      routingARules: "",
+      username: "",
+      password: "test-password",
+      method: "aes-256-gcm",
+      udp: false,
+      allowLANConn: true,
+    });
+  });
+
   test("requires confirmation before deleting and replaces the list with the response", async () => {
     const w = mountWithApp(CustomInboundDialog);
     await flushPromises();

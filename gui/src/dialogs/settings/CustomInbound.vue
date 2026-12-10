@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { mdiDeleteOutline, mdiEye, mdiEyeOff, mdiLockOutline } from "@mdi/js";
+import {
+  mdiAutorenew,
+  mdiDeleteOutline,
+  mdiEye,
+  mdiEyeOff,
+  mdiLockOutline,
+  mdiShareVariant,
+} from "@mdi/js";
 import {
   deleteCustomInbound,
   getCustomInbound,
@@ -10,13 +17,20 @@ import {
 } from "@/api";
 import type { CustomInbound } from "@/api/types";
 import { errorText } from "@/api/errors";
-import { useConfirm, useNotify } from "@/composables";
+import { useConfirm, useDialog, useNotify } from "@/composables";
 import DocsLink from "@/components/DocsLink.vue";
+import CustomInboundShareDialog from "./CustomInboundShare.vue";
+import {
+  generateShadowsocksPassword,
+  shadowsocksInboundMethods,
+  shadowsocksPasswordError,
+} from "@/lib/shadowsocks";
 
 defineOptions({ name: "CustomInboundDialog" });
 const emit = defineEmits<{ close: [] }>();
 const { t } = useI18n();
 const confirm = useConfirm();
+const { open } = useDialog();
 const notify = useNotify();
 const inbounds = ref<CustomInbound[]>([]);
 const outbounds = ref<string[]>([]);
@@ -29,10 +43,23 @@ const busy = computed(
   () => loading.value || adding.value || deleting.value !== null,
 );
 const form = ref(emptyForm());
-const protocols = [
+const isShadowsocks = computed(() => form.value.protocol === "shadowsocks");
+const ssPasswordError = computed(() => isShadowsocks.value
+  ? shadowsocksPasswordError(form.value.method, form.value.password)
+  : "");
+const ssPasswordErrorMessage = computed(() => {
+  switch (ssPasswordError.value) {
+    case "required": return t("customInbound.ssPasswordRequired");
+    case "method": return t("customInbound.ssMethodInvalid");
+    case "key": return t("customInbound.ssPasswordInvalid");
+    default: return "";
+  }
+});
+const protocols = computed(() => [
   { value: "socks", title: "SOCKS" },
   { value: "http", title: "HTTP" },
-];
+  { value: "shadowsocks", title: t("customInbound.shadowsocks") },
+]);
 const modes = computed(() => [
   { value: "direct", title: t("customInbound.outboundTypeDirect") },
   { value: "routingA", title: t("customInbound.outboundTypeRoutingA") },
@@ -47,6 +74,9 @@ function emptyForm() {
     routingARules: "",
     username: "",
     password: "",
+    method: "aes-256-gcm" as (typeof shadowsocksInboundMethods)[number],
+    udp: true,
+    allowLANConn: false,
   };
 }
 
@@ -79,6 +109,12 @@ async function add(event: Event) {
     notify.warning(t("customInbound.outboundRequired"));
     return;
   }
+  if (ssPasswordError.value) {
+    (event.target as HTMLFormElement)
+      .querySelector<HTMLInputElement>('input[name="password"]')
+      ?.focus();
+    return;
+  }
   if (!(event.target as HTMLFormElement).reportValidity()) return;
   adding.value = true;
   try {
@@ -90,8 +126,15 @@ async function add(event: Event) {
       outboundType: form.value.outboundType,
       routingARules:
         form.value.outboundType === "routingA" ? form.value.routingARules : "",
-      username: form.value.username.trim(),
+      username: form.value.protocol === "shadowsocks" ? "" : form.value.username.trim(),
       password: form.value.password,
+      ...(form.value.protocol === "shadowsocks"
+        ? {
+            method: form.value.method,
+            udp: form.value.udp,
+            allowLANConn: form.value.allowLANConn,
+          }
+        : {}),
     })) as { inbounds?: CustomInbound[] };
     inbounds.value = res.inbounds ?? [];
     form.value = emptyForm();
@@ -101,6 +144,18 @@ async function add(event: Event) {
   } finally {
     adding.value = false;
   }
+}
+
+function generatePassword() {
+  try {
+    form.value.password = generateShadowsocksPassword(form.value.method);
+  } catch {
+    notify.warning(t("customInbound.ssMethodInvalid"));
+  }
+}
+
+function share(item: CustomInbound) {
+  open(CustomInboundShareDialog, { inbound: item }, { width: 480 });
 }
 
 async function remove(tag: string) {
@@ -161,8 +216,26 @@ async function remove(tag: string) {
                 item.protocol.toUpperCase()
               }}</v-chip>
               <span class="md3-body-medium">{{ item.port }}</span>
+              <v-chip
+                v-if="item.protocol === 'shadowsocks' && item.method"
+                size="small"
+                variant="text"
+                >{{ item.method }}</v-chip
+              >
+              <v-chip
+                v-if="item.protocol === 'shadowsocks'"
+                size="small"
+                variant="text"
+                >{{ item.udp ? "TCP + UDP" : "TCP" }}</v-chip
+              >
+              <v-chip
+                v-if="item.protocol === 'shadowsocks' && item.allowLANConn"
+                size="small"
+                variant="tonal"
+                >{{ t("customInbound.allowLAN") }}</v-chip
+              >
               <v-icon
-                v-if="item.username"
+                v-if="item.protocol !== 'shadowsocks' && item.username"
                 :icon="mdiLockOutline"
                 size="18"
                 :aria-label="t('customInbound.authEnabled')"
@@ -180,6 +253,18 @@ async function remove(tag: string) {
             </span>
           </template>
           <template #append>
+            <v-btn
+              v-if="item.protocol === 'shadowsocks'"
+              :icon="mdiShareVariant"
+              variant="text"
+              size="40"
+              :aria-label="`${t('customInbound.share')}: ${item.tag}`"
+              :disabled="busy"
+              @click="share(item)"
+            >
+              <v-icon :icon="mdiShareVariant" size="20" />
+              <v-tooltip activator="parent">{{ t("customInbound.share") }}</v-tooltip>
+            </v-btn>
             <v-btn
               :icon="mdiDeleteOutline"
               variant="text"
@@ -267,7 +352,29 @@ async function remove(tag: string) {
             />
           </v-expand-transition>
         </v-col>
-        <v-col cols="12" sm="6">
+        <v-col v-if="isShadowsocks" cols="12" sm="6">
+          <v-select
+            v-model="form.method"
+            :items="shadowsocksInboundMethods"
+            :label="t('customInbound.ssMethod')"
+            :disabled="busy"
+          />
+        </v-col>
+        <v-col v-if="isShadowsocks" cols="12" sm="6">
+          <v-checkbox
+            v-model="form.udp"
+            :label="t('customInbound.udp')"
+            :disabled="busy"
+            hide-details
+          />
+          <v-checkbox
+            v-model="form.allowLANConn"
+            :label="t('customInbound.allowLAN')"
+            :disabled="busy"
+            hide-details
+          />
+        </v-col>
+        <v-col v-if="!isShadowsocks" cols="12" sm="6">
           <v-text-field
             v-model="form.username"
             name="username"
@@ -282,15 +389,30 @@ async function remove(tag: string) {
           <v-text-field
             v-model="form.password"
             name="password"
-            :label="t('customInbound.password')"
-            :placeholder="t('customInbound.authOptional')"
+            :label="t(isShadowsocks ? 'customInbound.ssPassword' : 'customInbound.password')"
+            :placeholder="t(isShadowsocks ? 'customInbound.ssPasswordPlaceholder' : 'customInbound.authOptional')"
             :type="showPassword ? 'text' : 'password'"
             :append-inner-icon="showPassword ? mdiEyeOff : mdiEye"
             :disabled="busy"
             autocomplete="off"
             dir="ltr"
+            :required="isShadowsocks"
+            :hint="isShadowsocks ? t('customInbound.ssPasswordHint') : undefined"
+            :persistent-hint="isShadowsocks"
+            :error-messages="ssPasswordErrorMessage ? [ssPasswordErrorMessage] : []"
             @click:append-inner="showPassword = !showPassword"
           />
+          <v-btn
+            v-if="isShadowsocks"
+            class="mt-2"
+            :prepend-icon="mdiAutorenew"
+            variant="tonal"
+            size="small"
+            :disabled="busy"
+            @click="generatePassword"
+          >
+            {{ t("customInbound.generatePassword") }}
+          </v-btn>
         </v-col>
       </v-row>
       <v-alert

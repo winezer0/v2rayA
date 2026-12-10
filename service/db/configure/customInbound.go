@@ -1,22 +1,65 @@
 package configure
 
-import "github.com/v2rayA/v2rayA/db"
+import (
+	"encoding/base64"
+	"strings"
+
+	"github.com/v2rayA/v2rayA/db"
+)
+
+var ssInboundMethods = []string{
+	"aes-256-gcm",
+	"aes-128-gcm",
+	"chacha20-ietf-poly1305",
+	"2022-blake3-aes-128-gcm",
+	"2022-blake3-aes-256-gcm",
+	"2022-blake3-chacha20-poly1305",
+}
+
+func IsSupportedSSInboundMethod(method string) bool {
+	for _, supported := range ssInboundMethods {
+		if strings.EqualFold(method, supported) {
+			return true
+		}
+	}
+	return false
+}
+
+func IsValidSSInboundPassword(method, password string) bool {
+	if strings.TrimSpace(password) == "" {
+		return false
+	}
+	keyLength := 0
+	switch strings.ToLower(method) {
+	case "2022-blake3-aes-128-gcm":
+		keyLength = 16
+	case "2022-blake3-aes-256-gcm", "2022-blake3-chacha20-poly1305":
+		keyLength = 32
+	default:
+		return true
+	}
+	key, err := base64.StdEncoding.DecodeString(password)
+	return err == nil && len(key) == keyLength && base64.StdEncoding.EncodeToString(key) == password
+}
 
 // CustomInbound represents a user-defined inbound proxy port.
-// Protocol must be "socks" or "http".
+// Protocol must be "socks", "http" or "shadowsocks".
 // Tag must be unique and is used as the inbound tag in v2ray config.
 // Outbound specifies the outbound group this inbound is bound to.
 // OutboundType specifies the binding mode: "direct" or "routingA".
 // RoutingARules contains the RoutingA rule text when OutboundType is "routingA".
 type CustomInbound struct {
 	Tag           string `json:"tag"`
-	Protocol      string `json:"protocol"` // "socks" or "http"
+	Protocol      string `json:"protocol"` // "socks", "http" or "shadowsocks"
 	Port          int    `json:"port"`
+	Method        string `json:"method,omitempty"`       // Shadowsocks encryption method
+	UDP           bool   `json:"udp,omitempty"`          // Whether Shadowsocks accepts UDP
+	AllowLANConn  bool   `json:"allowLANConn,omitempty"` // Per-inbound LAN binding for Shadowsocks
 	Outbound      string `json:"outbound"`      // bound outbound group name
 	OutboundType  string `json:"outboundType"`  // "direct" or "routingA"
 	RoutingARules string `json:"routingARules"` // RoutingA rules text (when outboundType="routingA")
-	// Optional proxy authentication. Both empty means the port is open to
-	// anyone who can reach it, which is what every inbound did before.
+	// SOCKS/HTTP credentials are optional; Shadowsocks uses Password as its
+	// cipher credential and does not use Username.
 	Username string `json:"username"`
 	Password string `json:"password"`
 }

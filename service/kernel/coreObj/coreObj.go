@@ -135,6 +135,8 @@ type Inbound struct {
 type InboundSettings struct {
 	Auth           string      `json:"auth,omitempty"`
 	UDP            bool        `json:"udp,omitempty"`
+	Method         string      `json:"method,omitempty"`
+	Password       string      `json:"password,omitempty"`
 	IP             interface{} `json:"ip,omitempty"`
 	Accounts       []Account   `json:"accounts,omitempty"`
 	Clients        interface{} `json:"clients,omitempty"`

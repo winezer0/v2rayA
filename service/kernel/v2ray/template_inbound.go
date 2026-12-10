@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net"
 	"sort"
 	"strings"
@@ -201,25 +202,43 @@ func (t *Template) setInbound(setting *configure.Setting) error {
 			t.Inbounds = append(t.Inbounds[:i], t.Inbounds[i+1:]...)
 		}
 	}
-	// Append user-defined custom inbounds (SOCKS / HTTP only)
+	// Append user-defined custom inbounds. SOCKS and HTTP follow the global
+	// Port Sharing setting; Shadowsocks has its own explicit LAN binding.
 	listenAddrForCustom := "127.0.0.1"
 	if t.Setting != nil && t.Setting.PortSharing {
 		listenAddrForCustom = "0.0.0.0"
 	}
 	for _, ci := range configure.GetCustomInbounds() {
-		if ci.Port <= 0 || (ci.Protocol != "socks" && ci.Protocol != "http") {
+		if ci.Port <= 0 || (ci.Protocol != "socks" && ci.Protocol != "http" && ci.Protocol != "shadowsocks") {
 			continue
+		}
+		if ci.Protocol == "shadowsocks" && (!configure.IsSupportedSSInboundMethod(ci.Method) || !configure.IsValidSSInboundPassword(ci.Method, ci.Password)) {
+			return fmt.Errorf("custom Shadowsocks inbound %q has an invalid method or password", ci.Tag)
+		}
+		listenAddr := listenAddrForCustom
+		if ci.Protocol == "shadowsocks" {
+			listenAddr = "127.0.0.1"
+			if ci.AllowLANConn {
+				listenAddr = "0.0.0.0"
+			}
 		}
 		ib := coreObj.Inbound{
 			Port:     ci.Port,
 			Protocol: ci.Protocol,
-			Listen:   listenAddrForCustom,
+			Listen:   listenAddr,
 			Tag:      ci.Tag,
 		}
-		if ci.Protocol == "socks" {
+		switch ci.Protocol {
+		case "socks":
 			ib.Settings = &coreObj.InboundSettings{UDP: true}
+		case "shadowsocks":
+			network := "tcp"
+			if ci.UDP {
+				network = "tcp,udp"
+			}
+			ib.Settings = &coreObj.InboundSettings{Network: network, Method: strings.ToLower(strings.TrimSpace(ci.Method)), Password: ci.Password}
 		}
-		if ci.Username != "" || ci.Password != "" {
+		if ci.Protocol != "shadowsocks" && (ci.Username != "" || ci.Password != "") {
 			if ib.Settings == nil {
 				ib.Settings = &coreObj.InboundSettings{}
 			}
