@@ -1,4 +1,5 @@
 import "@/pwa";
+import { initializeLocale } from "@/plugins/i18n";
 import { buildApp } from "@/session/boot";
 
-buildApp().mount("#app");
+void initializeLocale().then(() => buildApp().mount("#app"));

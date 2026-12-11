@@ -7,6 +7,9 @@ import { Marked, type Tokens, type RendererThis } from "marked";
 import type { Plugin } from "vite";
 import en from "./src/locales/en.js";
 
+// Leave roughly 24% headroom over the current 2.42 MiB offline precache.
+const pwaPrecacheBudgetBytes = 3 * 1024 * 1024;
+
 // The in-app documentation is written in Markdown under src/docs and
 // compiled to HTML at build time, so the page ships no parser. Headings get
 // an id from their text for the table of contents.
@@ -71,6 +74,25 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff,woff2,ttf}"],
         globIgnores: ["**/api/**"],
+        // The aggregate budget below is the safety limit. Let it see every
+        // asset instead of having Workbox silently omit a single large file.
+        maximumFileSizeToCacheInBytes: Number.MAX_SAFE_INTEGER,
+        manifestTransforms: [
+          (entries) => {
+            const totalBytes = entries.reduce((sum, entry) => sum + entry.size, 0);
+            const totalKiB = (totalBytes / 1024).toFixed(1);
+            const budgetKiB = (pwaPrecacheBudgetBytes / 1024).toFixed(0);
+            console.info(
+              `PWA precache: ${totalKiB} KiB raw (limit ${budgetKiB} KiB)`,
+            );
+            if (totalBytes > pwaPrecacheBudgetBytes) {
+              throw new Error(
+                `PWA precache is ${totalKiB} KiB, over the ${budgetKiB} KiB budget`,
+              );
+            }
+            return { manifest: entries, warnings: [] };
+          },
+        ],
         navigateFallback: "index.html",
         navigateFallbackDenylist: [/\/api(?:\/|$)/],
         runtimeCaching: [
@@ -111,6 +133,7 @@ export default defineConfig(({ mode }) => ({
             id.includes("/node_modules/@intlify/")
           )
             return "vendor-i18n";
+          if (id.includes("/node_modules/vuetify/lib/locale/")) return;
           if (id.includes("/node_modules/vuetify/")) return "vendor-vuetify";
           if (id.includes("/node_modules/@material/material-color-utilities/"))
             return "vendor-color";

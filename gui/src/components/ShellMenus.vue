@@ -11,20 +11,25 @@ import {
   mdiTranslate,
 } from "@mdi/js";
 import { resetSession } from "@/session";
+import { applyLanguage, loadLanguage } from "@/plugins/i18n";
 import { useAppStore } from "@/stores/app";
 import { languages } from "./languages";
 import ThemePanel from "./ThemePanel.vue";
 
 defineProps<{ variant: "icons" | "list" }>();
-const { t, locale } = useI18n();
+const { t, locale, setLocaleMessage } = useI18n();
 const store = useAppStore();
+let languageRequest = 0;
 
 const currentLang = computed(
   () => languages.find((l) => l.flag === locale.value)?.label ?? locale.value,
 );
-function setLanguage(flag: string) {
-  store.setLanguage(flag);
-  locale.value = flag;
+async function setLanguage(flag: string) {
+  const request = ++languageRequest;
+  const loaded = await loadLanguage(flag);
+  if (request !== languageRequest) return;
+  applyLanguage(loaded, { locale, setLocaleMessage });
+  store.setLanguage(loaded.locale);
 }
 function logout() {
   void resetSession({ token: "" });

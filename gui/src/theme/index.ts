@@ -2,7 +2,7 @@ import "vuetify/styles";
 import { createVuetify, type ThemeDefinition } from "vuetify";
 import { md3 } from "vuetify/blueprints";
 import { aliases, mdi } from "vuetify/iconsets/mdi-svg";
-import { en, fa, ko, pt, ru, zhHans } from "vuetify/locale";
+import { en } from "vuetify/locale";
 import "./typography.scss";
 import "./components.scss";
 import { brandSeed, schemeColors } from "./scheme";
@@ -18,6 +18,32 @@ export const vuetifyLocales: Record<string, string> = {
   pt: "pt",
   ko: "ko",
 };
+
+const vuetifyLocaleLoaders = {
+  zh: () => import("vuetify/lib/locale/zh-Hans.js"),
+  fa: () => import("vuetify/lib/locale/fa.js"),
+  ru: () => import("vuetify/lib/locale/ru.js"),
+  pt: () => import("vuetify/lib/locale/pt.js"),
+  ko: () => import("vuetify/lib/locale/ko.js"),
+};
+
+export async function loadVuetifyLocale(code: string): Promise<string> {
+  const locale = vuetifyLocales[code] ?? "en";
+  if (
+    locale !== "en" &&
+    !Object.hasOwn(vuetify.locale.messages.value, locale)
+  ) {
+    const loader =
+      vuetifyLocaleLoaders[code as keyof typeof vuetifyLocaleLoaders];
+    const messages = await loader();
+    vuetify.locale.messages.value[locale] = messages.default;
+  }
+  return locale;
+}
+
+export function activateVuetifyLocale(locale: string): void {
+  vuetify.locale.current.value = locale;
+}
 
 // The two themes start from the brand seed; the shell recomputes them when
 // the user picks another seed (theme/scheme.ts).
@@ -38,7 +64,7 @@ export const vuetify = createVuetify({
   locale: {
     locale: "en",
     fallback: "en",
-    messages: { en, zhHans, fa, ko, pt, ru },
+    messages: { en },
   },
   theme: {
     defaultTheme: "light",

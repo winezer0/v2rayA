@@ -1,22 +1,21 @@
 import { createI18n } from "vue-i18n";
-import messages from "../locales";
+import en from "../locales/en";
+import { isLocaleCode, loadLocaleMessages } from "../locales";
+import { activateVuetifyLocale, loadVuetifyLocale } from "@/theme";
 
-// Ready translated locale messages
+function preferredLocale() {
+  const stored =
+    typeof localStorage === "undefined" ? "" : localStorage.getItem("_lang");
+  if (stored && isLocaleCode(stored)) return stored;
 
-// Create i18n instance with options
-let locale = "en";
-const _lang = typeof localStorage === "undefined" ? "" : localStorage["_lang"];
-if (_lang && _lang in messages) {
-  locale = _lang;
-} else {
-  for (let l of window.navigator.languages) {
-    l = l.split("-")[0];
-    if (l in messages) {
-      locale = l;
-      break;
-    }
+  for (const language of window.navigator.languages ?? []) {
+    const code = language.split("-")[0].toLowerCase();
+    if (isLocaleCode(code)) return code;
   }
+  return "en";
 }
+
+const initialLocale = preferredLocale();
 
 // Composition mode: components use $t through the global injection, and
 // scripts use i18n.global. Plurals are t(key, n); $tc is gone.
@@ -32,12 +31,39 @@ const russian = (choice, choicesLength) => {
 };
 
 const i18n = createI18n({
-  locale,
-  messages,
+  locale: initialLocale,
+  messages: { en },
   fallbackLocale: "en",
   legacy: false,
   pluralRules: { ru: russian },
 });
-document.documentElement.lang = locale;
+
+export async function loadLanguage(code) {
+  const locale = isLocaleCode(code) ? code : "en";
+  const [messages, vuetifyLocale] = await Promise.all([
+    loadLocaleMessages(locale),
+    loadVuetifyLocale(locale),
+  ]);
+  return { locale, messages, vuetifyLocale };
+}
+
+export function applyLanguage(loaded, composer) {
+  composer.setLocaleMessage(loaded.locale, loaded.messages);
+  composer.locale.value = loaded.locale;
+  activateVuetifyLocale(loaded.vuetifyLocale);
+  document.documentElement.lang = loaded.locale;
+}
+
+export async function initializeLocale() {
+  try {
+    applyLanguage(await loadLanguage(initialLocale), i18n.global);
+  } catch (error) {
+    console.error(
+      `Could not load ${initialLocale} translations; using English.`,
+      error,
+    );
+    applyLanguage(await loadLanguage("en"), i18n.global);
+  }
+}
 
 export default i18n;

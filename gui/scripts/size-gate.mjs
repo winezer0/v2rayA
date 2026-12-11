@@ -2,9 +2,9 @@
 // from the rest. First load is what index.html references directly; the
 // rest is loaded on demand.
 //
-//   node scripts/size-gate.mjs <dist dir> [--gate <KB>]
-// With --gate the run fails when JS + CSS gzip of the whole build exceeds
-// the limit; without it the numbers are only reported.
+//   node scripts/size-gate.mjs <dist dir> [--gate <KB>] [--first-load-gate <KB>]
+// The default budgets are 700 KB total and 450 KB for the initial load.
+// Pass a flag to override its corresponding budget.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, extname, posix, sep } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -25,8 +25,8 @@ function gateValue(name) {
   return value;
 }
 
-const gateKB = gateValue("--gate");
-const firstLoadGateKB = gateValue("--first-load-gate");
+const gateKB = gateValue("--gate") ?? 700;
+const firstLoadGateKB = gateValue("--first-load-gate") ?? 450;
 
 function* walk(dir) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {

@@ -216,6 +216,9 @@ describe("settings list", () => {
     expect(row).toBeDefined();
     await row!.trigger("click");
     await flushPromises();
+    await vi.waitFor(() =>
+      expect(document.querySelector('[role="dialog"]')).not.toBeNull(),
+    );
     const dialog = new DOMWrapper(document.querySelector('[role="dialog"]')!);
     expect(
       dialog.findAllComponents({ name: "VSelect" })[0].props("modelValue"),
@@ -241,6 +244,9 @@ describe("settings list", () => {
       .find((row) => row.find(".v-list-item-title").text() === "About");
     await about!.trigger("click");
     await flushPromises();
+    await vi.waitFor(() =>
+      expect(document.querySelector('[role="dialog"]')).not.toBeNull(),
+    );
     const dialog = new DOMWrapper(document.querySelector('[role="dialog"]')!);
     expect(dialog.text()).toContain("Founded by @mzz2017");
     expect(dialog.find('a[href$="/discussions"]').exists()).toBe(true);

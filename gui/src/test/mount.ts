@@ -11,7 +11,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { createI18n } from "vue-i18n";
 import { defineComponent, h, nextTick, reactive, type Component } from "vue";
 import { VLayout } from "vuetify/components";
-import messages from "@/locales";
+import en from "@/locales/en";
 import { vuetify } from "@/theme";
 
 class Observer {
@@ -51,7 +51,7 @@ export function mountWithApp<C extends Component>(
 ): VueWrapper {
   const pinia = createPinia();
   setActivePinia(pinia);
-  const i18n = createI18n({ legacy: false, locale: "en", messages });
+  const i18n = createI18n({ legacy: false, locale: "en", messages: { en } });
   // the props stay reactive so a spec can change them with setProps
   const props = reactive({
     ...(options.props as Record<string, unknown> | undefined),
