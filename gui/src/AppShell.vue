@@ -71,14 +71,19 @@ import { runningOf } from "@/views/nodes/model";
 import { vuetifyLocales } from "@/theme";
 import { schemeColors } from "@/theme/scheme";
 import logo from "@/assets/img/v2raya-icon.svg";
-import PortsDialog from "@/dialogs/settings/Ports.vue";
-import AboutView from "@/views/AboutView.vue";
 import DashboardView from "@/views/DashboardView.vue";
-import LogsView from "@/views/LogsView.vue";
-import ProxiesView from "@/views/ProxiesView.vue";
-import SettingsView from "@/views/SettingsView.vue";
-import SubscriptionsView from "@/views/SubscriptionsView.vue";
-// the docs and their Markdown load only when the page is opened
+// The dashboard is the default page. Other pages load when selected.
+const AboutView = defineAsyncComponent(() => import("@/views/AboutView.vue"));
+const LogsView = defineAsyncComponent(() => import("@/views/LogsView.vue"));
+const ProxiesView = defineAsyncComponent(
+  () => import("@/views/ProxiesView.vue"),
+);
+const SettingsView = defineAsyncComponent(
+  () => import("@/views/SettingsView.vue"),
+);
+const SubscriptionsView = defineAsyncComponent(
+  () => import("@/views/SubscriptionsView.vue"),
+);
 const DocsView = defineAsyncComponent(() => import("@/views/DocsView.vue"));
 
 const store = useAppStore();
@@ -353,7 +358,8 @@ async function toggleRunning() {
 
 // ---- the address dialog -------------------------------------------------------
 
-function openPorts() {
+async function openPorts() {
+  const { default: PortsDialog } = await import("@/dialogs/settings/Ports.vue");
   useDialog().open(PortsDialog, {}, { width: 520 });
 }
 

@@ -10,7 +10,6 @@ import { errorText } from "@/api/errors";
 import { useNotify } from "@/composables/useNotify";
 import { useDialog } from "@/composables/useDialog";
 import { resetSession } from "@/session";
-import PortsDialog from "@/dialogs/settings/Ports.vue";
 import logo from "@/assets/img/v2raya-icon.svg";
 
 const props = defineProps<{ first: boolean }>();
@@ -45,7 +44,8 @@ async function submit() {
   }
 }
 
-function openAddress() {
+async function openAddress() {
+  const { default: PortsDialog } = await import("@/dialogs/settings/Ports.vue");
   useDialog().open(PortsDialog, {}, { width: 520 });
 }
 </script>

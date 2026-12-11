@@ -11,17 +11,7 @@ import {
   useUnsavedGuard,
 } from "@/composables";
 import DocsLink from "@/components/DocsLink.vue";
-import CustomInboundDialog from "@/dialogs/settings/CustomInbound.vue";
-import DnsDialog from "@/dialogs/settings/Dns.vue";
-import DomainsExcludedDialog from "@/dialogs/settings/DomainsExcluded.vue";
-import GfwListDialog from "@/dialogs/settings/GfwList.vue";
-import PortsDialog from "@/dialogs/settings/Ports.vue";
-import RoutingADialog from "@/dialogs/settings/RoutingA.vue";
-import TproxyWhiteIpsDialog from "@/dialogs/settings/TproxyWhiteIps.vue";
-import TunProcessesDialog from "@/dialogs/settings/TunProcesses.vue";
-import TunRouteScriptDialog, {
-  type TunRouteScript,
-} from "@/dialogs/settings/TunRouteScript.vue";
+import type { TunRouteScript } from "@/dialogs/settings/TunRouteScript.vue";
 import { useAppStore } from "@/stores/app";
 import { useSettings } from "./settings/model";
 import {
@@ -29,7 +19,6 @@ import {
   transparentModes as transparentModeItems,
   transparentTypes as transparentTypeItems,
 } from "./settings/options";
-import AboutDialog from "./settings/AboutDialog.vue";
 import SettingChoice from "./settings/SettingChoice.vue";
 import SettingRow from "./settings/SettingRow.vue";
 
@@ -107,6 +96,8 @@ const usesTun = computed(
     transparentOn.value && form.transparentType === "tun" && tunSupported.value,
 );
 async function openTunProcesses() {
+  const { default: TunProcessesDialog } =
+    await import("@/dialogs/settings/TunProcesses.vue");
   const value = await open<string>(
     TunProcessesDialog,
     { value: form.tunExcludeProcesses },
@@ -115,6 +106,8 @@ async function openTunProcesses() {
   if (value !== undefined) form.tunExcludeProcesses = value;
 }
 async function openTunScript() {
+  const { default: TunRouteScriptDialog } =
+    await import("@/dialogs/settings/TunRouteScript.vue");
   const value = await open<TunRouteScript>(
     TunRouteScriptDialog,
     {
@@ -134,7 +127,11 @@ async function openTunScript() {
   form.tunSetupScript = value.setupScript;
   form.tunTeardownScript = value.teardownScript;
 }
-const openWhiteIps = () => open(TproxyWhiteIpsDialog, {}, { width: 520 });
+async function openWhiteIps() {
+  const { default: TproxyWhiteIpsDialog } =
+    await import("@/dialogs/settings/TproxyWhiteIps.vue");
+  open(TproxyWhiteIpsDialog, {}, { width: 520 });
+}
 
 // ---- the choices -------------------------------------------------------------
 
@@ -184,6 +181,8 @@ const positive = (v: unknown) =>
 // ---- the dialogs -----------------------------------------------------------------
 
 async function openGfwList() {
+  const { default: GfwListDialog } =
+    await import("@/dialogs/settings/GfwList.vue");
   const changed = await open<boolean>(
     GfwListDialog,
     { localVersion: localGFWListVersion.value },
@@ -191,12 +190,33 @@ async function openGfwList() {
   ).result;
   if (changed) settings.load().catch(() => {});
 }
-const openDomains = () => open(DomainsExcludedDialog, {}, { width: 520 });
-const openRoutingA = () => open(RoutingADialog, {}, { width: 960 });
-const openDns = () => open(DnsDialog, {}, { width: 640 });
-const openPorts = () => open(PortsDialog, {}, { width: 520 });
-const openInbounds = () => open(CustomInboundDialog, {}, { width: 640 });
-const openAbout = () => open(AboutDialog, {}, { width: 840 });
+async function openDomains() {
+  const { default: DomainsExcludedDialog } =
+    await import("@/dialogs/settings/DomainsExcluded.vue");
+  open(DomainsExcludedDialog, {}, { width: 520 });
+}
+async function openRoutingA() {
+  const { default: RoutingADialog } =
+    await import("@/dialogs/settings/RoutingA.vue");
+  open(RoutingADialog, {}, { width: 960 });
+}
+async function openDns() {
+  const { default: DnsDialog } = await import("@/dialogs/settings/Dns.vue");
+  open(DnsDialog, {}, { width: 640 });
+}
+async function openPorts() {
+  const { default: PortsDialog } = await import("@/dialogs/settings/Ports.vue");
+  open(PortsDialog, {}, { width: 520 });
+}
+async function openInbounds() {
+  const { default: CustomInboundDialog } =
+    await import("@/dialogs/settings/CustomInbound.vue");
+  open(CustomInboundDialog, {}, { width: 640 });
+}
+async function openAbout() {
+  const { default: AboutDialog } = await import("./settings/AboutDialog.vue");
+  open(AboutDialog, {}, { width: 840 });
+}
 
 async function save() {
   const check = await formRef.value?.validate();

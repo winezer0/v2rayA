@@ -13,7 +13,6 @@ import {
   mdiSitemapOutline,
 } from "@mdi/js";
 import { useDialog, useOutboundGroups } from "@/composables";
-import OutboundGroupDialog from "@/dialogs/OutboundGroup.vue";
 import { useAppStore } from "@/stores/app";
 
 defineProps<{
@@ -26,8 +25,10 @@ const store = useAppStore();
 const { open: openDialog } = useDialog();
 const open = ref(false);
 
-function settings(outbound: string) {
+async function settings(outbound: string) {
   open.value = false;
+  const { default: OutboundGroupDialog } =
+    await import("@/dialogs/OutboundGroup.vue");
   openDialog(OutboundGroupDialog, { outbound }, { width: 440 });
 }
 

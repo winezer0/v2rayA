@@ -27,12 +27,6 @@ import {
   useNotify,
   useSubscriptionBypass,
 } from "@/composables";
-import ImportDialog from "@/dialogs/Import.vue";
-import SharingDialog from "@/dialogs/Sharing.vue";
-import SubscriptionDialog from "@/dialogs/Subscription.vue";
-import PortsDialog from "@/dialogs/settings/Ports.vue";
-import RoutingADialog from "@/dialogs/settings/RoutingA.vue";
-import GroupMembersDialog from "./GroupMembers.vue";
 import { useAppStore } from "@/stores/app";
 import { locate, runningOf, sameWhich } from "@/views/nodes/model";
 import { parseQuota } from "@/lib/quota";
@@ -219,6 +213,7 @@ export function useDashboard() {
   const { open: openDialog } = useDialog();
   /** importNodes opens the import dialog; a subscription or link added there shows at once. */
   async function importNodes(kind: "server" | "subscription" = "server") {
+    const { default: ImportDialog } = await import("@/dialogs/Import.vue");
     const imported = await openDialog<boolean>(
       ImportDialog,
       { kind },
@@ -230,6 +225,7 @@ export function useDashboard() {
   async function editGroup() {
     if (!touch.value) return;
     const outbound = store.outboundName;
+    const { default: GroupMembersDialog } = await import("./GroupMembers.vue");
     const touches = await openDialog<Which[]>(
       GroupMembersDialog,
       {
@@ -254,11 +250,15 @@ export function useDashboard() {
     }
   }
   /** editRoutingA opens the RoutingA editor. */
-  function editRoutingA() {
+  async function editRoutingA() {
+    const { default: RoutingADialog } =
+      await import("@/dialogs/settings/RoutingA.vue");
     openDialog(RoutingADialog, {}, { width: 960 });
   }
   /** editPorts opens the address dialog. */
-  function editPorts() {
+  async function editPorts() {
+    const { default: PortsDialog } =
+      await import("@/dialogs/settings/Ports.vue");
     openDialog(PortsDialog, {}, { width: 520 });
   }
 
@@ -368,6 +368,8 @@ export function useDashboard() {
     try {
       if (action === "share") {
         const link = await subscriptionsModel.sharingLink(subscription);
+        const { default: SharingDialog } =
+          await import("@/dialogs/Sharing.vue");
         openDialog(
           SharingDialog,
           {
@@ -381,6 +383,8 @@ export function useDashboard() {
         return;
       }
       if (action === "edit") {
+        const { default: SubscriptionDialog } =
+          await import("@/dialogs/Subscription.vue");
         const saved = await openDialog<boolean>(
           SubscriptionDialog,
           { subscription },

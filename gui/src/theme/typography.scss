@@ -3,6 +3,7 @@
 // Red Hat Text (self-hosted, fonts.scss) over the system stack, which
 // carries the CJK and other scripts.
 @use "./fonts";
+@use "sass:list";
 
 $md3-font:
   "Red Hat Text",
@@ -125,9 +126,9 @@ $md3-scale: (
 
 @each $name, $spec in $md3-scale {
   .md3-#{$name} {
-    font-size: nth($spec, 1);
-    line-height: nth($spec, 2);
-    font-weight: nth($spec, 3);
-    letter-spacing: nth($spec, 4);
+    font-size: list.nth($spec, 1);
+    line-height: list.nth($spec, 2);
+    font-weight: list.nth($spec, 3);
+    letter-spacing: list.nth($spec, 4);
   }
 }

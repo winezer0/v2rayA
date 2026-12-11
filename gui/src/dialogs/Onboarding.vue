@@ -16,9 +16,6 @@ import {
   mdiTrayArrowDown,
 } from "@mdi/js";
 import { useDialog } from "@/composables/useDialog";
-import ImportDialog from "@/dialogs/Import.vue";
-import ServerDialog from "@/dialogs/Server/index.vue";
-import RoutingADialog from "@/dialogs/settings/RoutingA.vue";
 import { useAppStore } from "@/stores/app";
 
 defineOptions({ name: "OnboardingDialog" });
@@ -43,6 +40,22 @@ function close(finished = false) {
   if (finished) store.view = "dashboard";
   markSeen();
   emit("close", finished);
+}
+
+async function openImport() {
+  const { default: ImportDialog } = await import("@/dialogs/Import.vue");
+  open(ImportDialog, {}, { width: 480 });
+}
+
+async function openServer() {
+  const { default: ServerDialog } = await import("@/dialogs/Server/index.vue");
+  open(ServerDialog, { which: null }, { width: 560 });
+}
+
+async function openRoutingA() {
+  const { default: RoutingADialog } =
+    await import("@/dialogs/settings/RoutingA.vue");
+  open(RoutingADialog, {}, { width: 960 });
 }
 
 // Escape and scrim dismissal remove the component through DialogHost.
@@ -97,17 +110,10 @@ onBeforeUnmount(markSeen);
             {{ t("common.docs") }}
           </v-btn>
           <div v-if="index === 0" class="d-flex flex-wrap ga-2 mt-6">
-            <v-btn
-              variant="tonal"
-              color="primary"
-              @click="open(ImportDialog, {}, { width: 480 })"
-            >
+            <v-btn variant="tonal" color="primary" @click="openImport">
               {{ t("operations.import") }}
             </v-btn>
-            <v-btn
-              variant="text"
-              @click="open(ServerDialog, { which: null }, { width: 560 })"
-            >
+            <v-btn variant="text" @click="openServer">
               {{ t("onboarding.newNode") }}
             </v-btn>
           </div>
@@ -123,7 +129,7 @@ onBeforeUnmount(markSeen);
             v-else-if="index === 2"
             variant="tonal"
             class="mt-6"
-            @click="open(RoutingADialog, {}, { width: 960 })"
+            @click="openRoutingA"
           >
             {{ t("routingA.title") }}
           </v-btn>

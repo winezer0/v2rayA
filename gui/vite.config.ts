@@ -97,6 +97,26 @@ export default defineConfig(({ mode }) => ({
     sourcemap: false,
     assetsDir: "static",
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("/node_modules/")) return;
+          if (
+            id.includes("/node_modules/@vue/") ||
+            id.includes("/node_modules/vue/")
+          )
+            return "vendor-vue";
+          if (
+            id.includes("/node_modules/vue-i18n/") ||
+            id.includes("/node_modules/@intlify/")
+          )
+            return "vendor-i18n";
+          if (id.includes("/node_modules/vuetify/")) return "vendor-vuetify";
+          if (id.includes("/node_modules/@material/material-color-utilities/"))
+            return "vendor-color";
+        },
+      },
+    },
   },
   base: process.env.publicPath || (mode === "production" ? "./" : "/"),
   test: {

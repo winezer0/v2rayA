@@ -9,7 +9,6 @@ import { mdiBackburger, mdiForwardburger } from "@mdi/js";
 import { useRtl } from "vuetify";
 import { destinations } from "./destinations";
 import { useDialog } from "@/composables";
-import AboutDialog from "@/views/settings/AboutDialog.vue";
 import { useAppStore } from "@/stores/app";
 import BrandShape from "./BrandShape.vue";
 
@@ -18,7 +17,11 @@ const { t } = useI18n();
 const { isRtl } = useRtl();
 const store = useAppStore();
 const { open } = useDialog();
-const openAbout = () => open(AboutDialog, {}, { width: 640 });
+async function openAbout() {
+  const { default: AboutDialog } =
+    await import("@/views/settings/AboutDialog.vue");
+  open(AboutDialog, {}, { width: 640 });
+}
 </script>
 
 <template>

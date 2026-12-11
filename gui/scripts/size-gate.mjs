@@ -6,7 +6,7 @@
 // With --gate the run fails when JS + CSS gzip of the whole build exceeds
 // the limit; without it the numbers are only reported.
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative, extname } from "node:path";
+import { join, relative, extname, posix, sep } from "node:path";
 import { gzipSync } from "node:zlib";
 
 const [dist, ...rest] = process.argv.slice(2);
@@ -14,8 +14,19 @@ if (!dist) {
   console.error("usage: size-gate <dist dir> [--gate <KB>]");
   process.exit(2);
 }
-const gateIndex = rest.indexOf("--gate");
-const gateKB = gateIndex >= 0 ? Number(rest[gateIndex + 1]) : null;
+function gateValue(name) {
+  const index = rest.indexOf(name);
+  if (index < 0) return null;
+  const value = Number(rest[index + 1]);
+  if (!Number.isFinite(value) || value <= 0) {
+    console.error(`${name} requires a positive KB value`);
+    process.exit(2);
+  }
+  return value;
+}
+
+const gateKB = gateValue("--gate");
+const firstLoadGateKB = gateValue("--first-load-gate");
 
 function* walk(dir) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -28,24 +39,58 @@ function* walk(dir) {
 const html = readFileSync(join(dist, "index.html"), "utf8");
 const firstLoad = new Set(
   [...html.matchAll(/(?:src|href)="\.?\/?([^"]+\.(?:js|css))"/g)].map(
-    (m) => m[1],
+    (m) => posix.normalize(m[1].replaceAll("\\", "/")),
   ),
 );
 
 const rows = [];
+const files = new Map();
 for (const file of walk(dist)) {
   const ext = extname(file);
   if (ext !== ".js" && ext !== ".css") continue;
-  const rel = relative(dist, file);
+  const rel = relative(dist, file).split(sep).join("/");
   if (/^(?:sw|workbox-[^/]+|registerSW)\.js$/.test(rel)) continue;
-  rows.push({
+  const row = {
     file: rel,
     ext,
     raw: statSync(file).size,
     gzip: gzipSync(readFileSync(file)).length,
     first: firstLoad.has(rel),
-  });
+  };
+  rows.push(row);
+  files.set(rel, file);
 }
+
+// HTML names the entry chunk, while Rollup may place its static dependencies
+// in separate files. Include that static import closure in the first-load
+// figure; dynamic imports remain on-demand and are counted in the total only.
+const pending = [...firstLoad].filter((file) => file.endsWith(".js"));
+const visited = new Set();
+while (pending.length) {
+  const from = pending.pop();
+  if (visited.has(from)) continue;
+  visited.add(from);
+  const sourcePath = files.get(from);
+  if (!sourcePath) continue;
+  const source = readFileSync(sourcePath, "utf8");
+  const imports = /(?:\bfrom\s*|\bimport\s*)["']([^"']+)["']/g;
+  for (const match of source.matchAll(imports)) {
+    const specifier = match[1].split("?", 1)[0];
+    if (!specifier.endsWith(".js") || /^(?:[a-z]+:|\/\/)/i.test(specifier))
+      continue;
+    const target = posix.normalize(
+      specifier.startsWith("/")
+        ? specifier.replace(/^\/+/, "")
+        : posix.join(posix.dirname(from), specifier),
+    );
+    if (files.has(target) && !firstLoad.has(target)) {
+      firstLoad.add(target);
+      pending.push(target);
+    }
+  }
+}
+
+for (const row of rows) row.first = firstLoad.has(row.file);
 rows.sort((a, b) => b.gzip - a.gzip);
 const kb = (n) => (n / 1024).toFixed(1).padStart(7);
 for (const r of rows)
@@ -54,10 +99,15 @@ for (const r of rows)
   );
 const sum = (pred) => rows.filter(pred).reduce((s, r) => s + r.gzip, 0);
 const total = sum(() => true);
+const firstLoadTotal = sum((r) => r.first);
 console.log(
-  `\nJS ${kb(sum((r) => r.ext === ".js"))} KB, CSS ${kb(sum((r) => r.ext === ".css"))} KB, total ${kb(total)} KB gzip; first load ${kb(sum((r) => r.first))} KB`,
+  `\nJS ${kb(sum((r) => r.ext === ".js"))} KB, CSS ${kb(sum((r) => r.ext === ".css"))} KB, total ${kb(total)} KB gzip; first load ${kb(firstLoadTotal)} KB gzip (HTML entry + static imports)`,
 );
 if (gateKB !== null && total > gateKB * 1024) {
   console.log(`over the ${gateKB} KB gate`);
+  process.exit(1);
+}
+if (firstLoadGateKB !== null && firstLoadTotal > firstLoadGateKB * 1024) {
+  console.log(`first load is over the ${firstLoadGateKB} KB gate`);
   process.exit(1);
 }
