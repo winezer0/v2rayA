@@ -29,8 +29,6 @@ const loaded = {
   http: 20171,
   socks5WithPac: 1080,
   httpWithPac: 20172,
-  vmess: 12345,
-  vmessLink: "vmess://existing",
   api: { port: 23456, services: ["LoggerService", "StatsService"] },
 };
 
@@ -63,7 +61,6 @@ describe("the address and ports dialog", () => {
       http: 20171,
       socks5WithPac: 1080,
       httpWithPac: 20172,
-      vmess: 12345,
       api: 23456,
     };
     for (const [name, value] of Object.entries(expected)) {
@@ -89,7 +86,6 @@ describe("the address and ports dialog", () => {
       http: 20172,
       socks5WithPac: 1081,
       httpWithPac: 20173,
-      vmess: 12346,
       api: { port: 23457, services: ["HandlerService"] },
     });
     expect(api.probe).not.toHaveBeenCalled();
@@ -147,20 +143,10 @@ describe("the address and ports dialog", () => {
     expect(w.emitted("close")).toBeUndefined();
   });
 
-  test("opens the VMess link, custom inbound dialog, and a link returned by saving", async () => {
+  test("opens the custom inbound dialog from address and ports", async () => {
     const w = mountWithApp(PortsDialog);
     await flushPromises();
-    await w
-      .findAll("button")
-      .find((b) => b.text() === en.customAddressPort.portVmessLink)!
-      .trigger("click");
-    expect(dialogState.stack.at(-1)?.props).toEqual({
-      title: en.customAddressPort.portVmessLink,
-      link: loaded.vmessLink,
-      name: "VMess | v2rayA",
-      type: "server",
-    });
-    closeAllDialogs();
+    expect(w.find('input[name="vmess"]').exists()).toBe(false);
     await w
       .findAll("button")
       .find((b) => b.text() === en.customInbound.title)!
@@ -168,11 +154,6 @@ describe("the address and ports dialog", () => {
     expect(dialogState.stack.at(-1)?.component.name).toBe(
       "CustomInboundDialog",
     );
-    closeAllDialogs();
-    api.putPorts.mockResolvedValue({ vmessLink: "vmess://new" });
-    await w.get("form").trigger("submit");
-    await flushPromises();
-    expect(dialogState.stack.at(-1)?.props.link).toBe("vmess://new");
   });
 
   test("can select the same-origin backend when loading the old backend fails", async () => {

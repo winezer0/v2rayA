@@ -9,7 +9,6 @@ import { useDialog, useNotify } from "@/composables";
 import DocsLink from "@/components/DocsLink.vue";
 import { resetSession } from "@/session";
 import { useAppStore } from "@/stores/app";
-import SharingDialog from "@/dialogs/Sharing.vue";
 import CustomInboundDialog from "./CustomInbound.vue";
 
 defineOptions({ name: "PortsDialog" });
@@ -24,12 +23,10 @@ const ports = reactive({
   http: "20171",
   socks5WithPac: "0",
   httpWithPac: "20172",
-  vmess: "0",
   api: "0",
 });
 const services = ref<string[]>(["LoggerService"]);
 const supportedServices = ["HandlerService", "LoggerService", "StatsService"];
-const vmessLink = ref("");
 const loading = ref(true);
 const backendReady = ref(false);
 const saving = ref(false);
@@ -51,7 +48,6 @@ const fields = [
     label: "customAddressPort.portHttpWithPac",
     placeholder: "20172",
   },
-  { key: "vmess", label: "customAddressPort.portVmess", placeholder: "0" },
   { key: "api", label: "customAddressPort.portApi", placeholder: "0" },
 ] as const;
 const normalizedAddress = computed(() => address.value.replace(/\/$/, ""));
@@ -74,7 +70,6 @@ onMounted(async () => {
       ports[key] = String(key === "api" ? res.api.port : res[key]);
     }
     services.value = res.api.services ?? [];
-    vmessLink.value = res.vmessLink ?? "";
     backendReady.value = true;
   } catch (err) {
     loadError.value = t("customAddressPort.saveFailed", {
@@ -85,23 +80,6 @@ onMounted(async () => {
     loading.value = false;
   }
 });
-
-function share(link: string) {
-  if (!link) {
-    notify.warning(t("customAddressPort.noVmessLink"));
-    return;
-  }
-  open(
-    SharingDialog,
-    {
-      title: t("customAddressPort.portVmessLink"),
-      link,
-      name: "VMess | v2rayA",
-      type: "server",
-    },
-    { width: 420 },
-  );
-}
 
 async function save(event: Event) {
   if (
@@ -114,25 +92,15 @@ async function save(event: Event) {
   const nextAddress = normalizedAddress.value;
   try {
     if (backendReady.value && !addressChanged.value) {
-      const res = await putPorts({
+      await putPorts({
         socks5: parseInt(ports.socks5),
         http: parseInt(ports.http),
         socks5WithPac: parseInt(ports.socks5WithPac),
         httpWithPac: parseInt(ports.httpWithPac),
-        vmess: parseInt(ports.vmess),
         api: { port: parseInt(ports.api), services: services.value },
       });
       store.setBackendAddress(nextAddress);
       emit("close", true);
-      if (
-        res &&
-        typeof res === "object" &&
-        "vmessLink" in res &&
-        typeof res.vmessLink === "string" &&
-        res.vmessLink
-      ) {
-        share(res.vmessLink);
-      }
     } else {
       await probe(nextAddress);
       store.setBackendAddress(nextAddress);
@@ -205,15 +173,6 @@ async function save(event: Event) {
               />
             </v-col>
           </v-row>
-          <v-btn
-            v-if="Number(ports.vmess) > 0 && vmessLink"
-            variant="text"
-            class="mb-4"
-            :disabled="saving"
-            @click="share(vmessLink)"
-          >
-            {{ t("customAddressPort.portVmessLink") }}
-          </v-btn>
           <v-alert
             v-for="message in messages"
             :key="message"

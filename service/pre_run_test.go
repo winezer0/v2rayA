@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/v2rayA/v2rayA/conf"
+	"github.com/v2rayA/v2rayA/db"
 	"github.com/v2rayA/v2rayA/db/configure"
 )
 
@@ -28,6 +29,11 @@ func TestStartupRecoversMarkedHostState(t *testing.T) {
 	oldConfig, oldRecover := env.Config, recoverHostState
 	env.Config = t.TempDir()
 	t.Cleanup(func() { env.Config, recoverHostState = oldConfig, oldRecover })
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("close test database: %v", err)
+		}
+	})
 	for _, tc := range []struct {
 		name         string
 		marked, fail bool

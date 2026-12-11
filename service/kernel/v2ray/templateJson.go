@@ -68,19 +68,6 @@ const TemplateJson = `
                 ]
             },
             "tag": "rule-http"
-        },
-        {
-            "listen": "0.0.0.0",
-            "port": 0,
-            "protocol": "vmess",
-            "settings": {
-                "clients": [
-                    {
-                        "id": ""
-                    }
-                ]
-            },
-            "tag": "vmess"
         }
     ],
     "outbounds": [],

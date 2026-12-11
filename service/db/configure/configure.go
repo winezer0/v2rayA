@@ -95,7 +95,6 @@ func New() *Configure {
 			Socks5WithPac: 0,
 			Http:          20171,
 			HttpWithPac:   20172,
-			Vmess:         0,
 		},
 		RoutingA:        nil,
 		DomainsExcluded: nil,
@@ -311,7 +310,6 @@ func GetPortsNotNil() *Ports {
 		p.Http = 20171
 		p.Socks5WithPac = 0
 		p.HttpWithPac = 20172
-		p.Vmess = 0
 		p.Api = ApiPort{Port: 0}
 	}
 	return p

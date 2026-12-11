@@ -149,6 +149,16 @@ export const getCustomInbound = () =>
   call<{ inbounds: CustomInbound[] }>({ url: "customInbound", method: "get" });
 export const postCustomInbound = (body: CustomInbound) =>
   call<unknown>({ url: "customInbound", method: "post", data: body });
+export const postCustomInboundShare = (body: {
+  tag: string;
+  address: string;
+  remarks: string;
+}) =>
+  call<{ link: string }>({
+    url: "customInbound/share",
+    method: "post",
+    data: body,
+  });
 export const deleteCustomInbound = (body: { tag: string }) =>
   call<unknown>({ url: "customInbound", method: "delete", data: body });
 export const getRoutingA = () =>

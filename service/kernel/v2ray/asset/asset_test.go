@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -85,6 +86,9 @@ func TestDownloadReplacesTarget(t *testing.T) {
 // The core only reads XRAY_LOCATION_ASSET, so a dat file that exists in a
 // system directory has to be linked into that directory before the core runs.
 func TestEnsureCoreAssetsLinksMissingFiles(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("core asset linking is only used on non-Windows systems")
+	}
 	system := t.TempDir()
 	assetDir := filepath.Join(t.TempDir(), "runtime")
 	source := filepath.Join(system, "geosite.dat")
@@ -151,7 +155,7 @@ func TestRuntimeAssetDirUsesExistingRuntimeDir(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fi.Mode().Perm() != 0700 {
+	if runtime.GOOS != "windows" && fi.Mode().Perm() != 0700 {
 		t.Fatalf("mode = %v, want 0700", fi.Mode().Perm())
 	}
 }
@@ -159,6 +163,9 @@ func TestRuntimeAssetDirUsesExistingRuntimeDir(t *testing.T) {
 // With the configuration directory as the asset directory, a dat file the
 // user placed there must not be replaced by a link to the system copy.
 func TestLinkAssetKeepsRegularFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("asset symlinks are only used on non-Windows systems")
+	}
 	dir := t.TempDir()
 	source := filepath.Join(dir, "system.dat")
 	own := filepath.Join(dir, "own.dat")

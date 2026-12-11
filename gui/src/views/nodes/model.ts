@@ -1,11 +1,7 @@
 // Shared node state and backend operations for the dashboard and proxies page.
 import { computed, getCurrentScope, onScopeDispose, ref, watch } from "vue";
 import dayjs from "dayjs";
-import {
-  getNodeLatency,
-  getTouch,
-  putOutboundConnections,
-} from "@/api";
+import { getNodeLatency, getTouch, putOutboundConnections } from "@/api";
 import type {
   Touch,
   TouchResponse,
@@ -194,10 +190,7 @@ export function useNodes() {
     }
   }
 
-  async function testAll(
-    rows: Row[],
-    testingText: string,
-  ): Promise<void> {
+  async function testAll(rows: Row[], testingText: string): Promise<void> {
     const whiches = rows.map(
       (r) => ({ ...whichOf(r), sub: r.sub ?? null }) as Which,
     );

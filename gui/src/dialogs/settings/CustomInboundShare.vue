@@ -2,44 +2,60 @@
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import type { CustomInbound } from "@/api/types";
+import { postCustomInboundShare } from "@/api";
+import { errorText } from "@/api/errors";
 import SharingDialog from "@/dialogs/Sharing.vue";
-import { useDialog } from "@/composables";
-import { buildShadowsocksShareLink } from "@/lib/shadowsocks";
+import { useDialog, useNotify } from "@/composables";
+import { normalizeShareAddress } from "@/lib/share";
 
 defineOptions({ name: "CustomInboundShareDialog" });
 const props = defineProps<{ inbound: CustomInbound }>();
 const emit = defineEmits<{ close: [] }>();
 const { t } = useI18n();
 const { open } = useDialog();
+const notify = useNotify();
 const address = ref("");
 const remarks = ref(props.inbound.tag);
 const errorKey = ref("");
+const saving = ref(false);
+const isShadowsocks = props.inbound.protocol === "shadowsocks";
 
-function generate(event: Event) {
+async function generate(event: Event) {
   if (!(event.target as HTMLFormElement).reportValidity()) return;
+  if (saving.value) return;
+  saving.value = true;
   try {
-    const link = buildShadowsocksShareLink({
-      method: props.inbound.method ?? "",
-      password: props.inbound.password,
-      address: address.value,
-      port: props.inbound.port,
+    const normalizedAddress = normalizeShareAddress(address.value);
+    const { link } = await postCustomInboundShare({
+      tag: props.inbound.tag,
+      address: normalizedAddress,
       remarks: remarks.value,
     });
     open(
       SharingDialog,
       {
-        title: t("customInbound.shareTitle"),
+        title: t(
+          isShadowsocks
+            ? "customInbound.shareTitle"
+            : "customInbound.shareVMessTitle",
+        ),
         link,
-        name: `${props.inbound.tag} · ${address.value.trim()}:${props.inbound.port}`,
+        name: `${props.inbound.tag} · ${normalizedAddress}:${props.inbound.port}`,
         type: "server",
       },
       { width: 480 },
     );
     emit("close");
   } catch (error) {
-    errorKey.value = error instanceof Error && error.message === "address"
-      ? "shareAddressInvalid"
-      : "sharePasswordInvalid";
+    if (error instanceof Error && error.message === "address") {
+      errorKey.value = "shareAddressInvalid";
+    } else {
+      notify.warning(
+        t("customInbound.shareFailed", { message: errorText(error) }),
+      );
+    }
+  } finally {
+    saving.value = false;
   }
 }
 </script>
@@ -48,7 +64,13 @@ function generate(event: Event) {
   <v-card tag="form" rounded="xl" novalidate @submit.prevent="generate">
     <v-card-item class="px-6 pt-6 pb-2">
       <v-card-title class="md3-headline-small pa-0">
-        {{ t("customInbound.shareTitle") }}
+        {{
+          t(
+            isShadowsocks
+              ? "customInbound.shareTitle"
+              : "customInbound.shareVMessTitle",
+          )
+        }}
       </v-card-title>
       <v-card-subtitle class="pa-0 text-wrap" dir="auto">
         {{ props.inbound.tag }} · {{ props.inbound.port }}
@@ -60,7 +82,13 @@ function generate(event: Event) {
         variant="tonal"
         class="mb-4"
       >
-        {{ t(props.inbound.allowLANConn ? "customInbound.shareListenerLAN" : "customInbound.shareLoopbackOnly") }}
+        {{
+          t(
+            props.inbound.allowLANConn
+              ? "customInbound.shareListenerLAN"
+              : "customInbound.shareLoopbackOnly",
+          )
+        }}
       </v-alert>
       <v-text-field
         v-model="address"
@@ -73,7 +101,11 @@ function generate(event: Event) {
         spellcheck="false"
         dir="ltr"
         required
-        :error-messages="errorKey === 'shareAddressInvalid' ? [t('customInbound.shareAddressInvalid')] : []"
+        :error-messages="
+          errorKey === 'shareAddressInvalid'
+            ? [t('customInbound.shareAddressInvalid')]
+            : []
+        "
         @update:model-value="errorKey = ''"
       />
       <v-text-field
@@ -85,23 +117,20 @@ function generate(event: Event) {
         dir="auto"
       />
       <v-alert
-        v-if="errorKey === 'sharePasswordInvalid'"
-        type="error"
+        v-if="isShadowsocks"
+        type="info"
         variant="tonal"
-        role="alert"
+        density="compact"
       >
-        {{ t("customInbound.sharePasswordInvalid") }}
-      </v-alert>
-      <v-alert type="info" variant="tonal" density="compact">
         {{ t("customInbound.sharePasswordWarning") }}
       </v-alert>
     </v-card-text>
     <v-card-actions class="px-6 pb-4">
       <v-spacer />
-      <v-btn variant="text" @click="emit('close')">
+      <v-btn variant="text" :disabled="saving" @click="emit('close')">
         {{ t("operations.cancel") }}
       </v-btn>
-      <v-btn type="submit" color="primary" variant="flat">
+      <v-btn type="submit" color="primary" variant="flat" :loading="saving">
         {{ t("customInbound.shareGenerate") }}
       </v-btn>
     </v-card-actions>

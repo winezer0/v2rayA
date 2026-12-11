@@ -122,8 +122,6 @@ func NewTemplate(serverInfos []serverInfo, setting *configure.Setting) (t *Templ
 			return nil, err
 		}
 	}
-	//set vmess inbound routing
-	t.setVmessInboundRouting()
 	// set api
 	if t.API == nil {
 		if _, err = t.SetAPI(serverData); err != nil {
@@ -143,6 +141,9 @@ func NewTemplate(serverInfos []serverInfo, setting *configure.Setting) (t *Templ
 		})
 	}
 	t.setWhitelistRouting(whitelist)
+	if err = t.setCustomInboundLocalHostAccessRules(); err != nil {
+		return nil, err
+	}
 
 	t.updatePrivateRouting()
 

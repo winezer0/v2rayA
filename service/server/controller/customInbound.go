@@ -58,8 +58,8 @@ func PostCustomInbound(ctx *gin.Context) {
 		return
 	}
 	ci.Protocol = strings.ToLower(strings.TrimSpace(ci.Protocol))
-	if ci.Protocol != "socks" && ci.Protocol != "http" && ci.Protocol != "shadowsocks" {
-		common.ResponseError(ctx, common.Coded("CUSTOM_INBOUND_INVALID", logError(fmt.Errorf("protocol %q is not supported; use socks, http or shadowsocks", ci.Protocol)), map[string]interface{}{
+	if ci.Protocol != "socks" && ci.Protocol != "http" && ci.Protocol != "shadowsocks" && ci.Protocol != "vmess" {
+		common.ResponseError(ctx, common.Coded("CUSTOM_INBOUND_INVALID", logError(fmt.Errorf("protocol %q is not supported; use socks, http, shadowsocks or vmess", ci.Protocol)), map[string]interface{}{
 			"field": "protocol",
 			"value": ci.Protocol,
 		}))
@@ -74,7 +74,7 @@ func PostCustomInbound(ctx *gin.Context) {
 	}
 	ports := configure.GetPortsNotNil()
 	if ci.Port == ports.Socks5 || ci.Port == ports.Http || ci.Port == ports.Socks5WithPac ||
-		ci.Port == ports.HttpWithPac || ci.Port == ports.Vmess || ci.Port == ports.Api.Port {
+		ci.Port == ports.HttpWithPac || ci.Port == ports.Api.Port {
 		common.ResponseError(ctx, common.Coded("CUSTOM_INBOUND_INVALID", logError(fmt.Errorf("port %d is already in use by a configured port", ci.Port)), map[string]interface{}{
 			"field": "port",
 			"value": ci.Port,
@@ -85,7 +85,8 @@ func PostCustomInbound(ctx *gin.Context) {
 		common.ResponseError(ctx, logError(fmt.Errorf("tag is required")))
 		return
 	}
-	if ci.Protocol == "shadowsocks" {
+	switch ci.Protocol {
+	case "shadowsocks":
 		ci.Method = strings.ToLower(strings.TrimSpace(ci.Method))
 		if !configure.IsSupportedSSInboundMethod(ci.Method) {
 			common.ResponseError(ctx, common.Coded("CUSTOM_INBOUND_INVALID", logError(fmt.Errorf("inbound %q uses an unsupported Shadowsocks method %q", ci.Tag, ci.Method)), map[string]interface{}{
@@ -106,7 +107,40 @@ func PostCustomInbound(ctx *gin.Context) {
 			}))
 			return
 		}
-	} else {
+		if ci.ClientID != "" {
+			common.ResponseError(ctx, common.Coded("CUSTOM_INBOUND_INVALID", logError(fmt.Errorf("inbound %q does not use a VMess client ID", ci.Tag)), map[string]interface{}{
+				"field": "clientId",
+			}))
+			return
+		}
+	case "vmess":
+		if ci.ClientID == "" {
+			var err error
+			ci.ClientID, err = configure.NewVMessInboundClientID()
+			if err != nil {
+				common.ResponseError(ctx, logError(fmt.Errorf("failed to generate a VMess client ID: %w", err)))
+				return
+			}
+		}
+		if !configure.IsValidVMessInboundClientID(ci.ClientID) {
+			common.ResponseError(ctx, common.Coded("CUSTOM_INBOUND_INVALID", logError(fmt.Errorf("inbound %q has an invalid VMess client ID", ci.Tag)), map[string]interface{}{
+				"field": "clientId",
+			}))
+			return
+		}
+		if ci.Username != "" || ci.Password != "" || ci.Method != "" || ci.UDP {
+			common.ResponseError(ctx, common.Coded("CUSTOM_INBOUND_INVALID", logError(fmt.Errorf("inbound %q uses a generated VMess client ID and does not accept SOCKS/HTTP or Shadowsocks credentials", ci.Tag)), map[string]interface{}{
+				"field": "protocol",
+			}))
+			return
+		}
+	default:
+		if ci.ClientID != "" || ci.Method != "" || ci.UDP {
+			common.ResponseError(ctx, common.Coded("CUSTOM_INBOUND_INVALID", logError(fmt.Errorf("inbound %q includes settings for another protocol", ci.Tag)), map[string]interface{}{
+				"field": "protocol",
+			}))
+			return
+		}
 		// Proxy authentication is optional for SOCKS and HTTP, but half of it
 		// is a configuration mistake that would silently leave the port open.
 		if (ci.Username == "") != (ci.Password == "") {

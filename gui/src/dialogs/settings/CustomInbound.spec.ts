@@ -76,6 +76,16 @@ describe("the custom inbound dialog", () => {
     await w.get('textarea[name="routingARules"]').setValue("default: proxy\n");
     await w.get('input[name="username"]').setValue(" alice ");
     await w.get('input[name="password"]').setValue(" secret ");
+    const accessChecks = w.findAllComponents({ name: "VCheckbox" });
+    accessChecks
+      .find((check) => check.props("label") === en.customInbound.allowLAN)!
+      .vm.$emit("update:modelValue", true);
+    accessChecks
+      .find(
+        (check) =>
+          check.props("label") === en.customInbound.allowLocalHostAccess,
+      )!
+      .vm.$emit("update:modelValue", true);
     const body = {
       tag: "home",
       protocol: "http",
@@ -85,6 +95,8 @@ describe("the custom inbound dialog", () => {
       routingARules: "default: proxy\n",
       username: "alice",
       password: " secret ",
+      allowLANConn: true,
+      allowLocalHostAccess: true,
     };
     api.postCustomInbound.mockResolvedValue({ inbounds: [existing, body] });
     await w.get("form").trigger("submit");
@@ -121,22 +133,44 @@ describe("the custom inbound dialog", () => {
       routingARules: "",
       username: "",
       password: "",
+      allowLANConn: false,
+      allowLocalHostAccess: false,
     });
   });
 
-  test("adds a Shadowsocks inbound with independent UDP and LAN settings", async () => {
+  test("adds a Shadowsocks inbound with independent UDP and access settings", async () => {
     const w = mountWithApp(CustomInboundDialog);
     await flushPromises();
     await w.get('input[name="tag"]').setValue("ss-lan");
     await w.get('input[name="port"]').setValue("10803");
     select(w, en.customInbound.protocol, "shadowsocks");
     await flushPromises();
+    expect(
+      w.get('input[name="password"]').element.closest(".v-col")?.classList,
+    ).toContain("v-col--cols-sm-6");
+    const generatePassword = w
+      .findAll("button")
+      .find((button) => button.text() === en.customInbound.generatePassword)!;
+    expect(generatePassword.element.closest(".v-col")?.classList).toContain(
+      "v-col--cols-sm-6",
+    );
     await w.get('input[name="password"]').setValue("test-password");
 
     const checks = w.findAllComponents({ name: "VCheckbox" });
-    checks.find((check) => check.props("label") === en.customInbound.udp)!
+    const passwordColumn = w
+      .get('input[name="password"]')
+      .element.closest(".v-col");
+    const udpColumn = checks
+      .find((check) => check.props("label") === en.customInbound.udp)!
+      .element.closest(".v-col")!;
+    expect(passwordColumn?.compareDocumentPosition(udpColumn)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    checks
+      .find((check) => check.props("label") === en.customInbound.udp)!
       .vm.$emit("update:modelValue", false);
-    checks.find((check) => check.props("label") === en.customInbound.allowLAN)!
+    checks
+      .find((check) => check.props("label") === en.customInbound.allowLAN)!
       .vm.$emit("update:modelValue", true);
     await flushPromises();
     await w.get("form").trigger("submit");
@@ -154,7 +188,65 @@ describe("the custom inbound dialog", () => {
       method: "aes-256-gcm",
       udp: false,
       allowLANConn: true,
+      allowLocalHostAccess: false,
     });
+  });
+
+  test("adds VMess with independent listener and local-host access settings", async () => {
+    const vmessInbound = {
+      tag: "vmess-lan",
+      protocol: "vmess",
+      port: 10804,
+      allowLANConn: true,
+      allowLocalHostAccess: true,
+      clientId: "26a59650-f7e4-4466-a63d-64737de720b0",
+      outbound: "PROXY",
+      outboundType: "direct",
+      routingARules: "",
+      username: "",
+      password: "",
+    };
+    api.postCustomInbound.mockResolvedValue({ inbounds: [vmessInbound] });
+    const w = mountWithApp(CustomInboundDialog);
+    await flushPromises();
+    await w.get('input[name="tag"]').setValue("vmess-lan");
+    await w.get('input[name="port"]').setValue("10804");
+    select(w, en.customInbound.protocol, "vmess");
+    await flushPromises();
+
+    expect(w.text()).toContain(en.customInbound.vmessClientHint);
+    expect(w.find('input[name="username"]').exists()).toBe(false);
+    expect(w.find('input[name="password"]').exists()).toBe(false);
+    const checks = w.findAllComponents({ name: "VCheckbox" });
+    checks
+      .find((check) => check.props("label") === en.customInbound.allowLAN)!
+      .vm.$emit("update:modelValue", true);
+    checks
+      .find(
+        (check) =>
+          check.props("label") === en.customInbound.allowLocalHostAccess,
+      )!
+      .vm.$emit("update:modelValue", true);
+    await w.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(api.postCustomInbound).toHaveBeenCalledWith({
+      tag: "vmess-lan",
+      protocol: "vmess",
+      port: 10804,
+      outbound: "PROXY",
+      outboundType: "direct",
+      routingARules: "",
+      username: "",
+      password: "",
+      allowLANConn: true,
+      allowLocalHostAccess: true,
+    });
+    expect(w.get(".inbound-list").text()).toContain("VMess");
+    expect(w.get(".inbound-list").text()).toContain(en.customInbound.allowLAN);
+    expect(w.get(".inbound-list").text()).toContain(
+      en.customInbound.allowLocalHostAccess,
+    );
   });
 
   test("requires confirmation before deleting and replaces the list with the response", async () => {

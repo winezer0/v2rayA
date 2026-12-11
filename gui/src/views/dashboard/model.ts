@@ -348,9 +348,7 @@ export function useDashboard() {
   async function refreshSubscription(id: number, bypassProxy = false) {
     updating.value = id;
     try {
-      apply(
-        await putSubscription({ _type: "subscription", id }, bypassProxy),
-      );
+      apply(await putSubscription({ _type: "subscription", id }, bypassProxy));
       measured.value.clear();
     } catch (err) {
       notify.warning(errorText(err));

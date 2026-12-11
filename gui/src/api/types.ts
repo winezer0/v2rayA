@@ -116,24 +116,24 @@ export interface Ports {
   http: number;
   socks5WithPac: number;
   httpWithPac: number;
-  vmess: number;
-  vmessLink?: string;
   api: { port: number; services: string[] };
 }
 
 /** configure.CustomInbound */
 export interface CustomInbound {
   tag: string;
-  protocol: "socks" | "http" | "shadowsocks";
+  protocol: "socks" | "http" | "shadowsocks" | "vmess";
   port: number;
   method?: string;
   udp?: boolean;
   allowLANConn?: boolean;
+  allowLocalHostAccess?: boolean;
   outbound: string;
   outboundType: "direct" | "routingA" | string;
   routingARules: string;
   username: string;
   password: string;
+  clientId?: string;
 }
 
 export interface DnsRule {

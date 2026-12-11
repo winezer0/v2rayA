@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/v2rayA/v2rayA/db"
 )
 
@@ -42,26 +43,41 @@ func IsValidSSInboundPassword(method, password string) bool {
 	return err == nil && len(key) == keyLength && base64.StdEncoding.EncodeToString(key) == password
 }
 
+func NewVMessInboundClientID() (string, error) {
+	id, err := uuid.NewRandom()
+	if err != nil {
+		return "", err
+	}
+	return id.String(), nil
+}
+
+func IsValidVMessInboundClientID(value string) bool {
+	id, err := uuid.Parse(value)
+	return err == nil && id != uuid.Nil && id.String() == strings.ToLower(value)
+}
+
 // CustomInbound represents a user-defined inbound proxy port.
-// Protocol must be "socks", "http" or "shadowsocks".
+// Protocol must be "socks", "http", "shadowsocks" or "vmess".
 // Tag must be unique and is used as the inbound tag in v2ray config.
 // Outbound specifies the outbound group this inbound is bound to.
 // OutboundType specifies the binding mode: "direct" or "routingA".
 // RoutingARules contains the RoutingA rule text when OutboundType is "routingA".
 type CustomInbound struct {
-	Tag           string `json:"tag"`
-	Protocol      string `json:"protocol"` // "socks", "http" or "shadowsocks"
-	Port          int    `json:"port"`
-	Method        string `json:"method,omitempty"`       // Shadowsocks encryption method
-	UDP           bool   `json:"udp,omitempty"`          // Whether Shadowsocks accepts UDP
-	AllowLANConn  bool   `json:"allowLANConn,omitempty"` // Per-inbound LAN binding for Shadowsocks
-	Outbound      string `json:"outbound"`      // bound outbound group name
-	OutboundType  string `json:"outboundType"`  // "direct" or "routingA"
-	RoutingARules string `json:"routingARules"` // RoutingA rules text (when outboundType="routingA")
+	Tag                  string `json:"tag"`
+	Protocol             string `json:"protocol"` // "socks", "http", "shadowsocks" or "vmess"
+	Port                 int    `json:"port"`
+	Method               string `json:"method,omitempty"`               // Shadowsocks encryption method
+	UDP                  bool   `json:"udp,omitempty"`                  // Whether Shadowsocks accepts UDP
+	AllowLANConn         bool   `json:"allowLANConn,omitempty"`         // Per-inbound listener exposure to LAN clients
+	AllowLocalHostAccess bool   `json:"allowLocalHostAccess,omitempty"` // Whether clients may reach services on this host
+	Outbound             string `json:"outbound"`                       // bound outbound group name
+	OutboundType         string `json:"outboundType"`                   // "direct" or "routingA"
+	RoutingARules        string `json:"routingARules"`                  // RoutingA rules text (when outboundType="routingA")
 	// SOCKS/HTTP credentials are optional; Shadowsocks uses Password as its
 	// cipher credential and does not use Username.
 	Username string `json:"username"`
 	Password string `json:"password"`
+	ClientID string `json:"clientId,omitempty"`
 }
 
 // GetCustomInbounds returns all custom inbound configs stored in DB.

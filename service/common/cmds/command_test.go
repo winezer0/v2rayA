@@ -1,14 +1,15 @@
 package cmds
 
 import (
+	"io"
 	"os"
-	"path/filepath"
 	"testing"
 )
 
 func TestExecCommandWithInput(t *testing.T) {
-	output := filepath.Join(t.TempDir(), "stdin")
-	err := ExecCommandWithInput("sh", []string{"-c", `IFS= read -r value; printf %s "$value" > "$1"`, "sh", output}, "payload\n")
+	output := t.TempDir() + string(os.PathSeparator) + "stdin"
+	t.Setenv("V2RAYA_TEST_STDIN_OUTPUT", output)
+	err := ExecCommandWithInput(os.Args[0], []string{"-test.run=^TestExecCommandWithInputHelper$"}, "payload\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -16,7 +17,21 @@ func TestExecCommandWithInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(got) != "payload" {
-		t.Fatalf("stdin payload = %q, want payload", got)
+	if string(got) != "payload\n" {
+		t.Fatalf("stdin payload = %q, want payload with its newline", got)
+	}
+}
+
+func TestExecCommandWithInputHelper(t *testing.T) {
+	output := os.Getenv("V2RAYA_TEST_STDIN_OUTPUT")
+	if output == "" {
+		return
+	}
+	input, err := io.ReadAll(os.Stdin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(output, input, 0600); err != nil {
+		t.Fatal(err)
 	}
 }

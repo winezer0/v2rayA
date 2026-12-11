@@ -58,4 +58,4 @@ Saving writes the rules and the mode as two requests, and the dialog reports whi
 
 ## Sharing with the LAN
 
-**Port Sharing** makes the SOCKS, HTTP and custom inbounds listen on all interfaces instead of `127.0.0.1`, so other devices can use this machine as their proxy; the API port stays on loopback. To route their traffic through the transparent proxy as well, use `redirect`, `tproxy` or `tun`, turn on **IP Forward**, keep the interface they arrive on out of the excluded prefixes, and point their default gateway at this machine; the system proxy modes cannot do this.
+**Port Sharing** controls LAN access to the built-in SOCKS and HTTP ports. Each custom inbound has its own LAN listener setting and defaults to `127.0.0.1`; the API port stays on loopback. To route other devices' traffic through the transparent proxy as well, use `redirect`, `tproxy` or `tun`, turn on **IP Forward**, keep the interface they arrive on out of the excluded prefixes, and point their default gateway at this machine; the system proxy modes cannot do this.

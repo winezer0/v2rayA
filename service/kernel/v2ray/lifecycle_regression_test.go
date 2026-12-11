@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/v2rayA/v2rayA/conf"
+	"github.com/v2rayA/v2rayA/internal/testutil"
 	"github.com/v2rayA/v2rayA/kernel/coreObj"
 )
 
@@ -35,7 +36,7 @@ func TestRunningConcurrentLifecycle(t *testing.T) {
 }
 
 func TestProcessCloseAfterReaped(t *testing.T) {
-	cmd := exec.Command("true")
+	cmd := exec.Command(testutil.BuildFakeCore(t), "--fixture-exit")
 	if err := cmd.Run(); err != nil {
 		t.Fatal(err)
 	}
@@ -49,10 +50,8 @@ func TestProcessCloseAfterReaped(t *testing.T) {
 }
 
 func TestNewProcessEarlyExit(t *testing.T) {
-	bin, err := exec.LookPath("false")
-	if err != nil {
-		t.Fatal(err)
-	}
+	bin := testutil.BuildFakeCore(t)
+	t.Setenv("V2RAYA_TEST_CORE_MODE", "exit-nonzero")
 	env := conf.GetEnvironmentConfig()
 	previous := *env
 	t.Cleanup(func() { *env = previous })

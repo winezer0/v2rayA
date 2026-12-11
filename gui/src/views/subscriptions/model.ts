@@ -36,10 +36,7 @@ export function useSubscriptions() {
     }
   }
 
-  async function update(
-    subscription: TouchSubscription,
-    bypassProxy = false,
-  ) {
+  async function update(subscription: TouchSubscription, bypassProxy = false) {
     await putSubscription(whichOf(subscription), bypassProxy);
     await sync();
   }

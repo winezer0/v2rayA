@@ -188,18 +188,24 @@ type Server struct {
 	Users    []OutboundUser `json:"users,omitempty"`
 }
 type Settings struct {
-	Vnext          interface{} `json:"vnext,omitempty"`
-	Servers        interface{} `json:"servers,omitempty"`
-	DomainStrategy string      `json:"domainStrategy,omitempty"`
-	Port           int         `json:"port,omitempty"`
-	Address        string      `json:"address,omitempty"`
-	Network        string      `json:"network,omitempty"`
-	Redirect       string      `json:"redirect,omitempty"`
-	UserLevel      *int        `json:"userLevel,omitempty"`
+	Vnext          interface{}        `json:"vnext,omitempty"`
+	Servers        interface{}        `json:"servers,omitempty"`
+	DomainStrategy string             `json:"domainStrategy,omitempty"`
+	Port           int                `json:"port,omitempty"`
+	Address        string             `json:"address,omitempty"`
+	Network        string             `json:"network,omitempty"`
+	Redirect       string             `json:"redirect,omitempty"`
+	UserLevel      *int               `json:"userLevel,omitempty"`
+	FinalRules     []FreedomFinalRule `json:"finalRules,omitempty"`
 	// Inlined, when non-nil, replaces the entire settings JSON during serialization.
 	// Used for non-standard protocols such as anytls/juicity whose settings do not
 	// fit the standard fields above.
 	Inlined json.RawMessage `json:"-"`
+}
+
+type FreedomFinalRule struct {
+	Action string   `json:"action"`
+	IP     []string `json:"ip,omitempty"`
 }
 
 // MarshalJSON implements json.Marshaler. When Inlined is set it is emitted verbatim;

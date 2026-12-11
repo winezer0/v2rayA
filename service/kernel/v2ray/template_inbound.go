@@ -1,15 +1,11 @@
 package v2ray
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"net"
-	"sort"
 	"strings"
 
-	"github.com/v2rayA/v2rayA/common"
 	"github.com/v2rayA/v2rayA/db/configure"
 	"github.com/v2rayA/v2rayA/kernel/coreObj"
 	"github.com/v2rayA/v2rayA/kernel/iptables"
@@ -145,35 +141,6 @@ func GetLinkLocalIPv6() (net.IP, error) {
 	return nil, errors.New("no link-local IPv6 address found")
 }
 
-func GenerateIdFromAccounts() (id string, err error) {
-	accounts, err := configure.GetAccounts()
-	if err != nil {
-		return "", err
-	}
-	sort.Slice(accounts, func(i, j int) bool {
-		if accounts[i][0] == accounts[j][0] {
-			return accounts[i][1] < accounts[j][1]
-		}
-		return accounts[i][0] < accounts[j][0]
-	})
-	h := sha256.New()
-	for _, account := range accounts {
-		h.Write([]byte(account[0]))
-		h.Write([]byte(account[1]))
-	}
-	id = common.StringToUUID5(hex.EncodeToString(h.Sum(nil)))
-	return id, nil
-}
-
-func SetVmessInbound(vmess *coreObj.Inbound) (err error) {
-	id, err := GenerateIdFromAccounts()
-	if err != nil {
-		return err
-	}
-	vmess.Settings.Clients = []coreObj.VlessClient{{Id: id}}
-	return nil
-}
-
 func (t *Template) setInbound(setting *configure.Setting) error {
 	p := configure.GetPortsNotNil()
 	if p != nil {
@@ -185,15 +152,8 @@ func (t *Template) setInbound(setting *configure.Setting) error {
 		if t.Setting.PortSharing {
 			listenAddr = "0.0.0.0"
 		}
-		for i := 0; i < 5 && i < len(t.Inbounds); i++ {
+		for i := range t.Inbounds {
 			t.Inbounds[i].Listen = listenAddr
-		}
-		vmess := &t.Inbounds[4]
-		vmess.Port = p.Vmess
-		if p.Vmess > 0 {
-			if err := SetVmessInbound(vmess); err != nil {
-				return err
-			}
 		}
 	}
 	// remove those inbounds with zero port number
@@ -202,25 +162,22 @@ func (t *Template) setInbound(setting *configure.Setting) error {
 			t.Inbounds = append(t.Inbounds[:i], t.Inbounds[i+1:]...)
 		}
 	}
-	// Append user-defined custom inbounds. SOCKS and HTTP follow the global
-	// Port Sharing setting; Shadowsocks has its own explicit LAN binding.
-	listenAddrForCustom := "127.0.0.1"
-	if t.Setting != nil && t.Setting.PortSharing {
-		listenAddrForCustom = "0.0.0.0"
-	}
-	for _, ci := range configure.GetCustomInbounds() {
-		if ci.Port <= 0 || (ci.Protocol != "socks" && ci.Protocol != "http" && ci.Protocol != "shadowsocks") {
+	// Custom inbound listeners have per-inbound LAN binding. Global Port Sharing
+	// only affects the built-in proxy ports above.
+	customInbounds := configure.GetCustomInbounds()
+	for _, ci := range customInbounds {
+		if ci.Port <= 0 || (ci.Protocol != "socks" && ci.Protocol != "http" && ci.Protocol != "shadowsocks" && ci.Protocol != "vmess") {
 			continue
 		}
 		if ci.Protocol == "shadowsocks" && (!configure.IsSupportedSSInboundMethod(ci.Method) || !configure.IsValidSSInboundPassword(ci.Method, ci.Password)) {
 			return fmt.Errorf("custom Shadowsocks inbound %q has an invalid method or password", ci.Tag)
 		}
-		listenAddr := listenAddrForCustom
-		if ci.Protocol == "shadowsocks" {
-			listenAddr = "127.0.0.1"
-			if ci.AllowLANConn {
-				listenAddr = "0.0.0.0"
-			}
+		if ci.Protocol == "vmess" && !configure.IsValidVMessInboundClientID(ci.ClientID) {
+			return fmt.Errorf("custom VMess inbound %q has an invalid client ID", ci.Tag)
+		}
+		listenAddr := "127.0.0.1"
+		if ci.AllowLANConn {
+			listenAddr = "0.0.0.0"
 		}
 		ib := coreObj.Inbound{
 			Port:     ci.Port,
@@ -237,8 +194,10 @@ func (t *Template) setInbound(setting *configure.Setting) error {
 				network = "tcp,udp"
 			}
 			ib.Settings = &coreObj.InboundSettings{Network: network, Method: strings.ToLower(strings.TrimSpace(ci.Method)), Password: ci.Password}
+		case "vmess":
+			ib.Settings = &coreObj.InboundSettings{Clients: []coreObj.VlessClient{{Id: ci.ClientID}}}
 		}
-		if ci.Protocol != "shadowsocks" && (ci.Username != "" || ci.Password != "") {
+		if (ci.Protocol == "socks" || ci.Protocol == "http") && (ci.Username != "" || ci.Password != "") {
 			if ib.Settings == nil {
 				ib.Settings = &coreObj.InboundSettings{}
 			}
@@ -322,6 +281,55 @@ func (t *Template) setInbound(setting *configure.Setting) error {
 
 	}
 	return nil
+}
+
+// setCustomInboundLocalHostAccessRules prepends local-host blocks after all
+// other rules have been assembled so whitelist and fallback rules cannot
+// bypass the per-inbound access setting.
+func (t *Template) setCustomInboundLocalHostAccessRules() error {
+	var rules []coreObj.RoutingRule
+	var localHostIPs []string
+	for _, ci := range configure.GetCustomInbounds() {
+		if ci.Port <= 0 || ci.AllowLocalHostAccess || !isCustomInboundProtocol(ci.Protocol) {
+			continue
+		}
+		if localHostIPs == nil {
+			var err error
+			localHostIPs, err = localHostDestinationIPs()
+			if err != nil {
+				return fmt.Errorf("cannot determine local host addresses for custom inbound %q: %w", ci.Tag, err)
+			}
+		}
+		rules = append(rules, coreObj.RoutingRule{
+			Type:        "field",
+			OutboundTag: "block",
+			InboundTag:  []string{ci.Tag},
+			IP:          localHostIPs,
+		})
+	}
+	if len(rules) > 0 {
+		t.Routing.Rules = append(rules, t.Routing.Rules...)
+	}
+	return nil
+}
+
+func isCustomInboundProtocol(protocol string) bool {
+	switch protocol {
+	case "socks", "http", "shadowsocks", "vmess":
+		return true
+	default:
+		return false
+	}
+}
+
+func localHostDestinationIPs() ([]string, error) {
+	addresses, err := iptables.GetLocalHostIPCIDRs()
+	if err != nil {
+		return nil, err
+	}
+	result := []string{"127.0.0.0/8", "::1/128"}
+	result = append(result, addresses...)
+	return result, nil
 }
 
 func splitNonEmptyLines(text string) []string {

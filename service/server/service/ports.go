@@ -26,7 +26,6 @@ func SetPorts(ports *configure.Ports) (err error) {
 		ports.Http,
 		ports.Socks5WithPac,
 		ports.HttpWithPac,
-		ports.Vmess,
 		ports.Api.Port,
 	} {
 		if port < 0 || port > 65535 {
@@ -63,12 +62,6 @@ func SetPorts(ports *configure.Ports) (err error) {
 		origin.HttpWithPac = ports.HttpWithPac
 		if origin.HttpWithPac != 0 {
 			detectSyntax = append(detectSyntax, strconv.Itoa(origin.HttpWithPac)+":tcp")
-		}
-	}
-	if ports.Vmess != origin.Vmess {
-		origin.Vmess = ports.Vmess
-		if origin.Vmess != 0 {
-			detectSyntax = append(detectSyntax, strconv.Itoa(origin.Vmess)+":tcp")
 		}
 	}
 	if ports.Api.Port != origin.Api.Port || !reflect.DeepEqual(ports.Api.Services, origin.Api.Services) {

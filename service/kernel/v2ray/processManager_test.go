@@ -1,22 +1,19 @@
 package v2ray
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/v2rayA/v2rayA/conf"
 	"github.com/v2rayA/v2rayA/db/configure"
+	"github.com/v2rayA/v2rayA/internal/testutil"
 )
 
 func TestRunPreStartHookTimesOut(t *testing.T) {
 	dir := t.TempDir()
-	hook := filepath.Join(dir, "slow-hook")
-	if err := os.WriteFile(hook, []byte("#!/bin/sh\nsleep 3\n"), 0700); err != nil {
-		t.Fatal(err)
-	}
+	hook := testutil.BuildFakeCore(t)
+	t.Setenv("V2RAYA_TEST_HOOK_MODE", "hold")
 
 	previous := *conf.GetEnvironmentConfig()
 	config := previous
@@ -32,7 +29,7 @@ func TestRunPreStartHookTimesOut(t *testing.T) {
 	if elapsed >= 2*time.Second {
 		t.Fatalf("hook returned after %v, want less than 2s", elapsed)
 	}
-	if err == nil || !strings.Contains(err.Error(), hook) || !strings.Contains(err.Error(), "1s") {
+	if err == nil || !strings.Contains(err.Error(), "v2raya-fake-core") || !strings.Contains(err.Error(), "1s") {
 		t.Fatalf("error %q must name hook %q and deadline 1s", err, hook)
 	}
 }

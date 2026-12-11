@@ -106,6 +106,12 @@ func TestBoltMigrationPublishesVerifiedDatabaseAndRestarts(t *testing.T) {
 }
 
 func runStartupSequence() error {
+	// Reopening the database models a process restart. Close the previous
+	// process's SQLite handle first so this also works on Windows, where an
+	// open database file cannot be removed during migration.
+	if err := db.Close(); err != nil {
+		return err
+	}
 	err := db.Open()
 	if !errors.Is(err, db.ErrNeedMigration) {
 		return err

@@ -114,17 +114,21 @@ describe("RoutingA dialog", () => {
     const wrapper = mountWithApp(RoutingA);
     await flushPromises();
     await button(wrapper, en.routingA.urlImport.title).trigger("click");
-    await wrapper.get('input[type="url"]').setValue("https://example.com/rules.txt");
+    await wrapper
+      .get('input[type="url"]')
+      .setValue("https://example.com/rules.txt");
     await button(wrapper, en.routingA.urlImport.import).trigger("click");
     expect(button(wrapper, en.routingA.urlImport.import).classes()).toContain(
       "v-btn--loading",
     );
-    expect(button(wrapper, en.operations.save).attributes("disabled")).toBeDefined();
+    expect(
+      button(wrapper, en.operations.save).attributes("disabled"),
+    ).toBeDefined();
     finish({ routingA: "default: proxy\n" });
     await flushPromises();
-    expect(button(wrapper, en.routingA.urlImport.import).classes()).not.toContain(
-      "v-btn--loading",
-    );
+    expect(
+      button(wrapper, en.routingA.urlImport.import).classes(),
+    ).not.toContain("v-btn--loading");
   });
 
   test("offers the Russia rule set as a confirmed replacement", async () => {

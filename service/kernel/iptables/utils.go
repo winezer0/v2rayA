@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"regexp"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -34,6 +35,49 @@ func GetLocalCIDR() ([]string, error) {
 		}
 	}
 	return cidrs, nil
+}
+
+// GetLocalHostIPCIDRs returns exact host-address CIDRs for non-loopback
+// interfaces. Loopback ranges are handled separately by inbound routing.
+func GetLocalHostIPCIDRs() ([]string, error) {
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return nil, err
+	}
+	return localHostIPCIDRs(addrs), nil
+}
+
+func localHostIPCIDRs(addrs []net.Addr) []string {
+	seen := make(map[string]struct{})
+	for _, addr := range addrs {
+		var ip net.IP
+		switch value := addr.(type) {
+		case *net.IPNet:
+			ip = value.IP
+		case *net.IPAddr:
+			ip = value.IP
+		}
+		if ip == nil {
+			continue
+		}
+		prefix := 128
+		if ipv4 := ip.To4(); ipv4 != nil {
+			ip = ipv4
+			prefix = 32
+		} else if ip = ip.To16(); ip == nil {
+			continue
+		}
+		if ip.IsUnspecified() || ip.IsLoopback() || ip.IsMulticast() {
+			continue
+		}
+		seen[fmt.Sprintf("%s/%d", ip.String(), prefix)] = struct{}{}
+	}
+	result := make([]string, 0, len(seen))
+	for cidr := range seen {
+		result = append(result, cidr)
+	}
+	sort.Strings(result)
+	return result
 }
 
 func IsNft() bool {

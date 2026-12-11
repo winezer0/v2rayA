@@ -320,12 +320,8 @@ export default {
     portHttp: "پورت HTTP",
     portSocks5WithPac: "پورت SOCKS5 (با قانون)",
     portHttpWithPac: "پورت HTTP (با قانون)",
-    portVmess: "پورت VMess (با قانون)",
-    portVmessLink: "پیوند پورت VMess",
     portApi: "پورت API (۰ برای تصادفی)",
     apiServices: "سرویس‌های API فعال",
-    noVmessLink:
-      "هنوز پیوند VMess وجود ندارد. ابتدا پورت VMess را تنظیم و ذخیره کنید",
     saveFailed: "ذخیره تنظیمات نشانی و پورت ناموفق بود: {message}",
     messages: [
       "نشانی پیش‌فرض سرویس، یعنی 0.0.0.0:2017، با تنظیم متغیر محیطی <code>V2RAYA_ADDRESS</code> و آرگومان فرمان <code>--address</code> قابل تغییر است.",
@@ -768,7 +764,9 @@ export default {
     tagPlaceholder: "برای نمونه my-socks",
     portPlaceholder: "برای نمونه 10800",
     empty: "هیچ ورودی سفارشی وجود ندارد",
-    hint: "برچسب‌ها باید یکتا باشند. پروتکل‌های SOCKS، HTTP و Shadowsocks پشتیبانی می‌شوند. هر ورودی مسیریابی جداگانه دارد؛ Shadowsocks تنظیمات مستقل LAN و UDP نیز دارد.",
+    hint: "برچسب‌ها باید یکتا باشند. SOCKS، HTTP، Shadowsocks و VMess پشتیبانی می‌شوند. هر ورودی مسیریابی و شنوندهٔ LAN جداگانه دارد؛ دسترسی به این دستگاه به‌طور پیش‌فرض خاموش است. Shadowsocks تنظیم UDP جداگانه دارد.",
+    vmessClientHint:
+      "برای این ورودی VMess شناسهٔ کاربر یکتایی خودکار ساخته می‌شود. با گزینهٔ اشتراک‌گذاری، پیوند VMess و کد QR بسازید.",
     fillAll: "برچسب و پورت الزامی هستند",
     deleteConfirm: "ورودی {tag} حذف شود؟",
     outbound: "گروه خروجی متصل",
@@ -786,27 +784,37 @@ export default {
     authOptional: "برای نداشتن احراز هویت خالی بگذارید",
     authEnabled: "به نام کاربری و گذرواژه نیاز دارد",
     shadowsocks: "Shadowsocks",
+    shareVMessTitle: "اشتراک‌گذاری ورودی VMess",
+    shareFailed: "ساخت پیوند اشتراک‌گذاری ناموفق بود: {message}",
     ssMethod: "روش رمزنگاری",
     ssPassword: "گذرواژه Shadowsocks",
     ssPasswordPlaceholder: "گذرواژه را وارد یا کلید تولید کنید",
-    ssPasswordHint: "از گذرواژه‌ای قوی استفاده کنید. SS2022 به کلید Base64 با طول دقیق نیاز دارد.",
+    ssPasswordHint:
+      "از گذرواژه‌ای قوی استفاده کنید. SS2022 به کلید Base64 با طول دقیق نیاز دارد.",
     ssPasswordRequired: "گذرواژه Shadowsocks الزامی است.",
     ssMethodInvalid: "یک روش پشتیبانی‌شده Shadowsocks انتخاب کنید.",
     ssPasswordInvalid: "این روش SS2022 به کلید Base64 با طول دقیق نیاز دارد.",
     udp: "فعال‌کردن UDP",
     allowLAN: "اجازه اتصال شبکه محلی",
+    allowLocalHostAccess: "اجازه دسترسی به این دستگاه",
+    allowLocalHostAccessHint:
+      "به کلاینت‌ها اجازه می‌دهد به نشانی‌های حلقه‌بسته و شبکه‌ای این دستگاه دسترسی داشته باشند و ممکن است سرویس‌های محلی را در دسترس قرار دهد.",
     generatePassword: "تولید گذرواژه",
     share: "اشتراک‌گذاری",
     shareTitle: "اشتراک‌گذاری ورودی Shadowsocks",
     shareAddress: "نشانی سرور قابل دسترسی برای کلاینت‌ها",
     shareAddressPlaceholder: "192.168.1.10 یا proxy.example.com",
-    shareAddressHint: "نشانی‌ای را وارد کنید که دستگاه‌های کلاینت در شبکه خود برای دسترسی به این دستگاه استفاده می‌کنند. IPv6 پشتیبانی می‌شود.",
-    shareListenerLAN: "این ورودی روی همهٔ رابط‌ها اتصال شبکهٔ محلی را می‌پذیرد؛ کلاینت‌ها همچنان باید از راه شبکه و فایروال به پورت دسترسی داشته باشند.",
-    shareLoopbackOnly: "این ورودی فقط روی 127.0.0.1 گوش می‌دهد. دستگاه‌های دیگر تا فعال‌شدن دسترسی LAN نمی‌توانند وصل شوند.",
+    shareAddressHint:
+      "نشانی‌ای را وارد کنید که دستگاه‌های کلاینت در شبکه خود برای دسترسی به این دستگاه استفاده می‌کنند. IPv6 پشتیبانی می‌شود.",
+    shareListenerLAN:
+      "این ورودی روی همهٔ رابط‌ها اتصال شبکهٔ محلی را می‌پذیرد؛ کلاینت‌ها همچنان باید از راه شبکه و فایروال به پورت دسترسی داشته باشند.",
+    shareLoopbackOnly:
+      "این ورودی فقط روی 127.0.0.1 گوش می‌دهد. دستگاه‌های دیگر تا فعال‌شدن دسترسی LAN نمی‌توانند وصل شوند.",
     shareRemarks: "نام اشتراک‌گذاری",
-    sharePasswordWarning: "پیوند اشتراک‌گذاری شامل گذرواژه Shadowsocks است. آن را فقط با کلاینت‌های مورد اعتماد به اشتراک بگذارید.",
-    shareAddressInvalid: "یک نشانی IP یا نام میزبان معتبر و بدون پورت وارد کنید.",
-    sharePasswordInvalid: "روش یا گذرواژه ورودی معتبر نیست و هنوز نمی‌توان پیوند ساخت.",
+    sharePasswordWarning:
+      "پیوند اشتراک‌گذاری شامل گذرواژه Shadowsocks است. آن را فقط با کلاینت‌های مورد اعتماد به اشتراک بگذارید.",
+    shareAddressInvalid:
+      "یک نشانی IP یا نام میزبان معتبر و بدون پورت وارد کنید.",
     shareGenerate: "نمایش پیوند و کد QR",
   },
   pinnedPeerCertSha256: "گواهی همتا با SHA256 ثابت‌شده",

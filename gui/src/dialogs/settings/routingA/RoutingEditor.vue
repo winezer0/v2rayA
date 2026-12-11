@@ -129,8 +129,7 @@ defineExpose({ insert });
       >
         <span class="routing-editor__dot">{{
           messages.has(line) ? "•" : ""
-        }}</span
-        >{{ line }}
+        }}</span>{{ line }}
       </div>
     </div>
     <div class="routing-editor__content">

@@ -11,26 +11,9 @@ import (
 
 	"github.com/v2rayA/v2rayA/conf"
 	"github.com/v2rayA/v2rayA/db/configure"
+	"github.com/v2rayA/v2rayA/internal/testutil"
 	"github.com/v2rayA/v2rayA/kernel/coreObj"
 )
-
-func TestCoreExitFixture(t *testing.T) {
-	addr := os.Getenv("V2RAYA_EXIT_FIXTURE_ADDR")
-	if addr == "" {
-		return
-	}
-	l, err := net.Listen("tcp", addr)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer l.Close()
-	c, err := l.Accept()
-	if err != nil {
-		t.Fatal(err)
-	}
-	c.Close()
-	waitCrashCondition(t, func() bool { _, err := os.Stat(os.Getenv("V2RAYA_EXIT_FIXTURE_HOOK")); return err == nil })
-}
 
 func waitCrashCondition(t *testing.T, ready func() bool) {
 	t.Helper()
@@ -50,18 +33,9 @@ func TestStartRejectsExitDuringPostStart(t *testing.T) {
 	dir := t.TempDir()
 	env.Config, env.V2rayAssetsDirectory, env.CoreStartupTimeout = dir, dir, 3
 	env.Lite = true
-	bin, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	core, hook := filepath.Join(dir, "core"), filepath.Join(dir, "hook")
+	core := testutil.BuildFakeCore(t)
+	hook := core
 	entered, release := filepath.Join(dir, "entered"), filepath.Join(dir, "release")
-	if err := os.WriteFile(core, []byte(fmt.Sprintf("#!/bin/sh\nexec %q -test.run=^TestCoreExitFixture$\n", bin)), 0700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(hook, []byte(fmt.Sprintf("#!/bin/sh\ncase \"$1\" in --stage=post-start) : > %q; while [ ! -f %q ]; do /bin/sleep 0.01; done;; esac\n", entered, release)), 0700); err != nil {
-		t.Fatal(err)
-	}
 	env.V2rayBin, env.CoreHook = core, hook
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -71,6 +45,9 @@ func TestStartRejectsExitDuringPostStart(t *testing.T) {
 	l.Close()
 	t.Setenv("V2RAYA_EXIT_FIXTURE_ADDR", fmt.Sprintf("127.0.0.1:%d", port))
 	t.Setenv("V2RAYA_EXIT_FIXTURE_HOOK", entered)
+	t.Setenv("V2RAYA_EXIT_FIXTURE_RELEASE", release)
+	t.Setenv("V2RAYA_TEST_CORE_MODE", "exit-after-hook")
+	t.Setenv("V2RAYA_TEST_HOOK_MODE", "post-start")
 	setting := configure.NewSetting()
 	setting.Transparent = configure.TransparentClose
 	var m CoreProcessManager

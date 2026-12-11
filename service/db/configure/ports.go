@@ -5,7 +5,6 @@ type Ports struct {
 	Http          int     `json:"http"`
 	Socks5WithPac int     `json:"socks5WithPac"`
 	HttpWithPac   int     `json:"httpWithPac"`
-	Vmess         int     `json:"vmess"`
 	Api           ApiPort `json:"api"`
 }
 

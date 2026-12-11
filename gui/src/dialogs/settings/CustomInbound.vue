@@ -44,21 +44,29 @@ const busy = computed(
 );
 const form = ref(emptyForm());
 const isShadowsocks = computed(() => form.value.protocol === "shadowsocks");
-const ssPasswordError = computed(() => isShadowsocks.value
-  ? shadowsocksPasswordError(form.value.method, form.value.password)
-  : "");
+const isVMess = computed(() => form.value.protocol === "vmess");
+const ssPasswordError = computed(() =>
+  isShadowsocks.value
+    ? shadowsocksPasswordError(form.value.method, form.value.password)
+    : "",
+);
 const ssPasswordErrorMessage = computed(() => {
   switch (ssPasswordError.value) {
-    case "required": return t("customInbound.ssPasswordRequired");
-    case "method": return t("customInbound.ssMethodInvalid");
-    case "key": return t("customInbound.ssPasswordInvalid");
-    default: return "";
+    case "required":
+      return t("customInbound.ssPasswordRequired");
+    case "method":
+      return t("customInbound.ssMethodInvalid");
+    case "key":
+      return t("customInbound.ssPasswordInvalid");
+    default:
+      return "";
   }
 });
 const protocols = computed(() => [
   { value: "socks", title: "SOCKS" },
   { value: "http", title: "HTTP" },
   { value: "shadowsocks", title: t("customInbound.shadowsocks") },
+  { value: "vmess", title: "VMess" },
 ]);
 const modes = computed(() => [
   { value: "direct", title: t("customInbound.outboundTypeDirect") },
@@ -77,6 +85,7 @@ function emptyForm() {
     method: "aes-256-gcm" as (typeof shadowsocksInboundMethods)[number],
     udp: true,
     allowLANConn: false,
+    allowLocalHostAccess: false,
   };
 }
 
@@ -126,13 +135,22 @@ async function add(event: Event) {
       outboundType: form.value.outboundType,
       routingARules:
         form.value.outboundType === "routingA" ? form.value.routingARules : "",
-      username: form.value.protocol === "shadowsocks" ? "" : form.value.username.trim(),
-      password: form.value.password,
+      username:
+        form.value.protocol === "socks" || form.value.protocol === "http"
+          ? form.value.username.trim()
+          : "",
+      allowLANConn: form.value.allowLANConn,
+      allowLocalHostAccess: form.value.allowLocalHostAccess,
+      password:
+        form.value.protocol === "socks" || form.value.protocol === "http"
+          ? form.value.password
+          : form.value.protocol === "shadowsocks"
+            ? form.value.password
+            : "",
       ...(form.value.protocol === "shadowsocks"
         ? {
             method: form.value.method,
             udp: form.value.udp,
-            allowLANConn: form.value.allowLANConn,
           }
         : {}),
     })) as { inbounds?: CustomInbound[] };
@@ -213,7 +231,9 @@ async function remove(tag: string) {
           <template #subtitle>
             <span class="d-inline-flex flex-wrap align-center ga-2" dir="ltr">
               <v-chip size="small" variant="tonal">{{
-                item.protocol.toUpperCase()
+                item.protocol === "vmess"
+                  ? "VMess"
+                  : item.protocol.toUpperCase()
               }}</v-chip>
               <span class="md3-body-medium">{{ item.port }}</span>
               <v-chip
@@ -228,11 +248,14 @@ async function remove(tag: string) {
                 variant="text"
                 >{{ item.udp ? "TCP + UDP" : "TCP" }}</v-chip
               >
+              <v-chip v-if="item.allowLANConn" size="small" variant="tonal">{{
+                t("customInbound.allowLAN")
+              }}</v-chip>
               <v-chip
-                v-if="item.protocol === 'shadowsocks' && item.allowLANConn"
+                v-if="item.allowLocalHostAccess"
                 size="small"
                 variant="tonal"
-                >{{ t("customInbound.allowLAN") }}</v-chip
+                >{{ t("customInbound.allowLocalHostAccess") }}</v-chip
               >
               <v-icon
                 v-if="item.protocol !== 'shadowsocks' && item.username"
@@ -254,7 +277,9 @@ async function remove(tag: string) {
           </template>
           <template #append>
             <v-btn
-              v-if="item.protocol === 'shadowsocks'"
+              v-if="
+                item.protocol === 'shadowsocks' || item.protocol === 'vmess'
+              "
               :icon="mdiShareVariant"
               variant="text"
               size="40"
@@ -263,7 +288,9 @@ async function remove(tag: string) {
               @click="share(item)"
             >
               <v-icon :icon="mdiShareVariant" size="20" />
-              <v-tooltip activator="parent">{{ t("customInbound.share") }}</v-tooltip>
+              <v-tooltip activator="parent">{{
+                t("customInbound.share")
+              }}</v-tooltip>
             </v-btn>
             <v-btn
               :icon="mdiDeleteOutline"
@@ -360,21 +387,7 @@ async function remove(tag: string) {
             :disabled="busy"
           />
         </v-col>
-        <v-col v-if="isShadowsocks" cols="12" sm="6">
-          <v-checkbox
-            v-model="form.udp"
-            :label="t('customInbound.udp')"
-            :disabled="busy"
-            hide-details
-          />
-          <v-checkbox
-            v-model="form.allowLANConn"
-            :label="t('customInbound.allowLAN')"
-            :disabled="busy"
-            hide-details
-          />
-        </v-col>
-        <v-col v-if="!isShadowsocks" cols="12" sm="6">
+        <v-col v-if="!isShadowsocks && !isVMess" cols="12" sm="6">
           <v-text-field
             v-model="form.username"
             name="username"
@@ -385,26 +398,47 @@ async function remove(tag: string) {
             dir="ltr"
           />
         </v-col>
-        <v-col cols="12" sm="6">
+        <v-col v-if="!isVMess" cols="12" sm="6">
           <v-text-field
             v-model="form.password"
             name="password"
-            :label="t(isShadowsocks ? 'customInbound.ssPassword' : 'customInbound.password')"
-            :placeholder="t(isShadowsocks ? 'customInbound.ssPasswordPlaceholder' : 'customInbound.authOptional')"
+            :label="
+              t(
+                isShadowsocks
+                  ? 'customInbound.ssPassword'
+                  : 'customInbound.password',
+              )
+            "
+            :placeholder="
+              t(
+                isShadowsocks
+                  ? 'customInbound.ssPasswordPlaceholder'
+                  : 'customInbound.authOptional',
+              )
+            "
             :type="showPassword ? 'text' : 'password'"
             :append-inner-icon="showPassword ? mdiEyeOff : mdiEye"
             :disabled="busy"
             autocomplete="off"
             dir="ltr"
             :required="isShadowsocks"
-            :hint="isShadowsocks ? t('customInbound.ssPasswordHint') : undefined"
+            :hint="
+              isShadowsocks ? t('customInbound.ssPasswordHint') : undefined
+            "
             :persistent-hint="isShadowsocks"
-            :error-messages="ssPasswordErrorMessage ? [ssPasswordErrorMessage] : []"
+            :error-messages="
+              ssPasswordErrorMessage ? [ssPasswordErrorMessage] : []
+            "
             @click:append-inner="showPassword = !showPassword"
           />
+        </v-col>
+        <v-col
+          v-if="isShadowsocks"
+          cols="12"
+          sm="6"
+          class="d-flex align-center"
+        >
           <v-btn
-            v-if="isShadowsocks"
-            class="mt-2"
             :prepend-icon="mdiAutorenew"
             variant="tonal"
             size="small"
@@ -414,7 +448,42 @@ async function remove(tag: string) {
             {{ t("customInbound.generatePassword") }}
           </v-btn>
         </v-col>
+        <v-col v-if="isShadowsocks" cols="12" sm="6">
+          <v-checkbox
+            v-model="form.udp"
+            :label="t('customInbound.udp')"
+            :disabled="busy"
+            hide-details
+          />
+        </v-col>
+        <v-col cols="12" sm="6">
+          <v-checkbox
+            v-model="form.allowLANConn"
+            :label="t('customInbound.allowLAN')"
+            :disabled="busy"
+            hide-details
+          />
+        </v-col>
+        <v-col cols="12" sm="6">
+          <v-checkbox
+            v-model="form.allowLocalHostAccess"
+            :label="t('customInbound.allowLocalHostAccess')"
+            :hint="t('customInbound.allowLocalHostAccessHint')"
+            :disabled="busy"
+            persistent-hint
+            hide-details="auto"
+          />
+        </v-col>
       </v-row>
+      <v-alert
+        v-if="isVMess"
+        type="info"
+        variant="tonal"
+        density="compact"
+        class="mb-3 md3-body-small"
+      >
+        {{ t("customInbound.vmessClientHint") }}
+      </v-alert>
       <v-alert
         type="info"
         variant="tonal"

@@ -327,12 +327,8 @@ export default {
     portHttp: "Porta do HTTP",
     portSocks5WithPac: "Porta do SOCKS5 (com regras)",
     portHttpWithPac: "Porta do HTTP (com regras)",
-    portVmess: "Porta do VMess (com regras)",
-    portVmessLink: "Link da porta VMess",
     portApi: "Porta da API (0 para aleatória)",
     apiServices: "Serviços de API ativados",
-    noVmessLink:
-      "Ainda não há um link VMess. Defina uma porta VMess e salve primeiro.",
     saveFailed:
       "Falha ao salvar as configurações de endereço e porta: {message}",
     messages: [
@@ -784,7 +780,9 @@ export default {
     tagPlaceholder: "por exemplo, my-socks",
     portPlaceholder: "por exemplo, 10800",
     empty: "Nenhuma entrada personalizada",
-    hint: "As tags devem ser exclusivas. Compatível com SOCKS, HTTP e Shadowsocks. Cada entrada tem roteamento próprio; Shadowsocks também configura LAN e UDP separadamente.",
+    hint: "As tags devem ser exclusivas. Compatível com SOCKS, HTTP, Shadowsocks e VMess. Cada entrada tem roteamento e escuta LAN próprios; o acesso a este dispositivo vem desativado. Shadowsocks também tem uma opção própria de UDP.",
+    vmessClientHint:
+      "Um ID de cliente exclusivo é gerado para esta entrada VMess. Use Compartilhar para criar um link VMess e um QR code.",
     fillAll: "A tag e a porta são obrigatórias",
     deleteConfirm: "Excluir a entrada {tag}?",
     outbound: "Grupo de saída associado",
@@ -802,27 +800,38 @@ export default {
     authOptional: "deixe vazio para não exigir autenticação",
     authEnabled: "exige usuário e senha",
     shadowsocks: "Shadowsocks",
+    shareVMessTitle: "Compartilhar entrada VMess",
+    shareFailed: "Falha ao criar o link de compartilhamento: {message}",
     ssMethod: "Método de criptografia",
     ssPassword: "Senha do Shadowsocks",
     ssPasswordPlaceholder: "Digite uma senha ou gere uma chave",
-    ssPasswordHint: "Use uma senha forte. SS2022 exige uma chave Base64 com o tamanho exato.",
+    ssPasswordHint:
+      "Use uma senha forte. SS2022 exige uma chave Base64 com o tamanho exato.",
     ssPasswordRequired: "A senha do Shadowsocks é obrigatória.",
     ssMethodInvalid: "Escolha um método Shadowsocks compatível.",
-    ssPasswordInvalid: "Este método SS2022 exige uma chave Base64 com o tamanho exato.",
+    ssPasswordInvalid:
+      "Este método SS2022 exige uma chave Base64 com o tamanho exato.",
     udp: "Ativar UDP",
     allowLAN: "Permitir conexões da rede local",
+    allowLocalHostAccess: "Permitir acesso a este dispositivo",
+    allowLocalHostAccessHint:
+      "Permite que clientes acessem os endereços de loopback e de rede deste dispositivo. Isso pode expor serviços locais.",
     generatePassword: "Gerar senha",
     share: "Compartilhar",
     shareTitle: "Compartilhar entrada Shadowsocks",
     shareAddress: "Endereço do servidor acessível pelos clientes",
     shareAddressPlaceholder: "192.168.1.10 ou proxy.example.com",
-    shareAddressHint: "Informe o endereço usado pelos clientes na rede para acessar este dispositivo. IPv6 é compatível.",
-    shareListenerLAN: "Esta entrada aceita conexões da rede local em todas as interfaces. Os clientes ainda precisam alcançar a porta pela rede e pelo firewall.",
-    shareLoopbackOnly: "Esta entrada escuta somente em 127.0.0.1. Outros dispositivos não conseguirão conectar até que o acesso pela LAN seja ativado.",
+    shareAddressHint:
+      "Informe o endereço usado pelos clientes na rede para acessar este dispositivo. IPv6 é compatível.",
+    shareListenerLAN:
+      "Esta entrada aceita conexões da rede local em todas as interfaces. Os clientes ainda precisam alcançar a porta pela rede e pelo firewall.",
+    shareLoopbackOnly:
+      "Esta entrada escuta somente em 127.0.0.1. Outros dispositivos não conseguirão conectar até que o acesso pela LAN seja ativado.",
     shareRemarks: "Nome do compartilhamento",
-    sharePasswordWarning: "O link contém a senha do Shadowsocks. Compartilhe apenas com clientes confiáveis.",
-    shareAddressInvalid: "Informe um endereço IP ou nome de host válido, sem porta.",
-    sharePasswordInvalid: "O método ou a senha da entrada é inválido; não é possível gerar o link.",
+    sharePasswordWarning:
+      "O link contém a senha do Shadowsocks. Compartilhe apenas com clientes confiáveis.",
+    shareAddressInvalid:
+      "Informe um endereço IP ou nome de host válido, sem porta.",
     shareGenerate: "Mostrar link e código QR",
   },
   pinnedPeerCertSha256: "SHA256 do certificado fixado",

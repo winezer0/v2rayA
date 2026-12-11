@@ -2,6 +2,7 @@ package v2ray
 
 import (
 	"encoding/json"
+	"runtime"
 	"testing"
 
 	"github.com/v2rayA/v2rayA/conf"
@@ -56,8 +57,9 @@ func TestDnsServiceModeRunsTheModuleWithoutTheHijackAddresses(t *testing.T) {
 	}
 }
 
-// Hijack keeps every address the historical behaviour installed.
-func TestDnsHijackModeKeepsTheRedirectLandingAddresses(t *testing.T) {
+// Hijack keeps the resolver address for the current platform. Windows does
+// not redirect DNS through 127.2.0.17; only Linux installs that listener.
+func TestDnsHijackModeKeepsThePlatformResolverAddress(t *testing.T) {
 	env := conf.GetEnvironmentConfig()
 	oldLite := env.Lite
 	env.Lite = false
@@ -68,8 +70,21 @@ func TestDnsHijackModeKeepsTheRedirectLandingAddresses(t *testing.T) {
 	if !ok {
 		t.Fatal("hijack mode must configure the DNS module")
 	}
-	if !contains(extra, "127.2.0.17:53") {
-		t.Fatalf("hijack mode lost the hijacked resolver's address: %v", extra)
+	switch runtime.GOOS {
+	case "linux":
+		if !contains(extra, "127.2.0.17:53") {
+			t.Fatalf("hijack mode lost the Linux resolver address: %v", extra)
+		}
+	case "darwin":
+		// macOS TUN mode points the system resolver at loopback port 53. The
+		// core adds that listener only when the address can be bound.
+		if IsTransparentOn(setting) && probeListen("127.0.0.1:53") == nil && !contains(extra, "127.0.0.1:53") {
+			t.Fatalf("hijack mode lost the macOS resolver address: %v", extra)
+		}
+	default:
+		if contains(extra, "127.2.0.17:53") || contains(extra, "127.0.0.1:53") {
+			t.Fatalf("hijack mode configured a resolver address unused on %s: %v", runtime.GOOS, extra)
+		}
 	}
 }
 

@@ -2,10 +2,28 @@ package iptables
 
 import (
 	"errors"
+	"net"
 	"reflect"
 	"strings"
 	"testing"
 )
+
+func TestLocalHostIPCIDRsReturnsExactUnicastHostAddresses(t *testing.T) {
+	addresses := []net.Addr{
+		&net.IPNet{IP: net.ParseIP("192.168.1.42"), Mask: net.CIDRMask(24, 32)},
+		&net.IPNet{IP: net.ParseIP("fd00::42"), Mask: net.CIDRMask(64, 128)},
+		&net.IPNet{IP: net.ParseIP("192.168.1.42"), Mask: net.CIDRMask(24, 32)},
+		&net.IPNet{IP: net.ParseIP("127.0.0.1"), Mask: net.CIDRMask(8, 32)},
+		&net.IPNet{IP: net.ParseIP("::1"), Mask: net.CIDRMask(128, 128)},
+		&net.IPNet{IP: net.IPv4zero, Mask: net.CIDRMask(0, 32)},
+		&net.IPNet{IP: net.ParseIP("ff02::1"), Mask: net.CIDRMask(16, 128)},
+	}
+
+	want := []string{"192.168.1.42/32", "fd00::42/128"}
+	if got := localHostIPCIDRs(addresses); !reflect.DeepEqual(got, want) {
+		t.Fatalf("localHostIPCIDRs() = %v, want %v", got, want)
+	}
+}
 
 func TestIsNftablesSupported(t *testing.T) {
 	const (

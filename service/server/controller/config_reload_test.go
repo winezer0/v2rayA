@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"syscall"
@@ -19,6 +18,7 @@ import (
 	"github.com/v2rayA/v2rayA/common"
 	"github.com/v2rayA/v2rayA/conf"
 	"github.com/v2rayA/v2rayA/db/configure"
+	"github.com/v2rayA/v2rayA/internal/testutil"
 	"github.com/v2rayA/v2rayA/kernel/coreObj"
 	"github.com/v2rayA/v2rayA/kernel/v2ray"
 	"github.com/v2rayA/v2rayA/server/service"
@@ -43,10 +43,8 @@ func runningCoreWithInvalidConnection(t *testing.T) {
 	env.Lite = true
 	env.CoreHook = ""
 	env.V2rayAssetsDirectory = t.TempDir()
-	env.V2rayBin = filepath.Join(t.TempDir(), "core")
-	if err := os.WriteFile(env.V2rayBin, []byte("#!/bin/sh\nexec sleep 60\n"), 0700); err != nil {
-		t.Fatal(err)
-	}
+	env.V2rayBin = testutil.BuildFakeCore(t)
+	t.Setenv("V2RAYA_TEST_CORE_MODE", "hold")
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		if errors.Is(err, syscall.EPERM) {

@@ -139,8 +139,9 @@ function outboundColor(outbound: string) {
           <v-list-item-title class="routing-form__conditions" dir="ltr">
             <template v-for="(condition, part) in entry.conditions" :key="part">
               <span v-if="part" class="text-on-surface-variant"> && </span>
-              <span class="routing-form__fn">{{ condition.fn }}</span
-              >({{ condition.args.join(", ") }})
+              <span class="routing-form__fn">{{ condition.fn }}</span>({{
+                condition.args.join(", ")
+              }})
             </template>
           </v-list-item-title>
           <v-list-item-subtitle dir="ltr" class="mt-1">

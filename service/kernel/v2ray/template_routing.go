@@ -535,6 +535,24 @@ func (t *Template) AppendDokodemoTProxy(tproxy string, port int, tag string) {
 	t.Inbounds = append(t.Inbounds, dokodemo)
 }
 
+func privateDestinationIPs() []string {
+	privateAddrs, err := iptables.GetLocalCIDR()
+	if err != nil {
+		log.Warn("failed to get local network ranges for direct outbound: %v", err)
+	}
+	result := []string{"geoip:private", "127.0.0.0/8", "::1/128"}
+	seen := make(map[string]struct{}, len(result)+len(privateAddrs))
+	unique := result[:0]
+	for _, addr := range append(result, privateAddrs...) {
+		if _, ok := seen[addr]; ok {
+			continue
+		}
+		seen[addr] = struct{}{}
+		unique = append(unique, addr)
+	}
+	return unique
+}
+
 func (t *Template) updatePrivateRouting() {
 	privateAddrs, _ := iptables.GetLocalCIDR()
 	if len(privateAddrs) == 0 {
@@ -592,23 +610,6 @@ func (t *Template) setGroupRouting() {
 	for i := range t.Routing.Rules {
 		if t.Routing.Rules[i].OutboundTag != "" && outbounds[t.Routing.Rules[i].OutboundTag] == true {
 			t.Routing.Rules[i].BalancerTag, t.Routing.Rules[i].OutboundTag = t.Routing.Rules[i].OutboundTag, ""
-		}
-	}
-}
-
-func (t *Template) setVmessInboundRouting() {
-	if configure.GetPortsNotNil().Vmess <= 0 {
-		return
-	}
-	for i := range t.Routing.Rules {
-		var bHasRule bool
-		for _, tag := range t.Routing.Rules[i].InboundTag {
-			if tag == "rule-http" {
-				bHasRule = true
-			}
-		}
-		if bHasRule {
-			t.Routing.Rules[i].InboundTag = append(t.Routing.Rules[i].InboundTag, "vmess")
 		}
 	}
 }

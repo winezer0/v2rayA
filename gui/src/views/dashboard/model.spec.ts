@@ -104,7 +104,6 @@ beforeEach(() => {
     http: 20171,
     httpWithPac: 20172,
     socks5WithPac: 0,
-    vmess: 0,
     api: { port: 0, services: [] },
   });
   vi.mocked(putSetting).mockResolvedValue(undefined);
@@ -464,7 +463,8 @@ describe("dashboard", () => {
     expect(putSubscription).not.toHaveBeenCalled();
     expect(dialogState.stack).toHaveLength(1);
     expect(dialogState.stack[0].props).toMatchObject({
-      message: "The core is stopped. Update all subscriptions without the proxy?",
+      message:
+        "The core is stopped. Update all subscriptions without the proxy?",
     });
 
     closeDialog(dialogState.stack[0].id, true);

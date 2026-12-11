@@ -341,6 +341,10 @@ func (t *Template) resolveOutbounds(
 	t.Outbounds = append(t.Outbounds, coreObj.OutboundObject{
 		Tag:      "direct",
 		Protocol: "freedom",
+		Settings: coreObj.Settings{FinalRules: []coreObj.FreedomFinalRule{{
+			Action: "allow",
+			IP:     privateDestinationIPs(),
+		}}},
 	}, coreObj.OutboundObject{
 		Tag:      "block",
 		Protocol: "blackhole",

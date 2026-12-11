@@ -114,7 +114,8 @@ describe("useSubscriptionBypass", () => {
     const dialog = dialogState.stack.at(-1)!;
     expect(dialog.component).toBe(ConfirmDialog);
     expect(dialog.props).toMatchObject({
-      message: "The core is stopped. Update all subscriptions without the proxy?",
+      message:
+        "The core is stopped. Update all subscriptions without the proxy?",
       confirmText: "Yes",
       cancelText: "No",
     });
