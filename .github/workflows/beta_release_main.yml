@@ -1,17 +1,23 @@
 name: Build & Release v2rayA beta
 
 on:
+  push:
+    tags:
+      - "**"
   workflow_dispatch:
     inputs:
       tag:
         type: string
         required: true
 
+permissions:
+  contents: write
+
 jobs:
   release:
     uses: ./.github/workflows/_release.yml
     with:
-      tag: ${{ inputs.tag }}
+      tag: ${{ inputs.tag || github.ref_name }}
       prerelease: true
       publish_downstream: false
     secrets: inherit
