@@ -41,7 +41,6 @@ export const useAppStore = defineStore("app", {
   state: () => ({
     token: localStorage.getItem("token") ?? "",
     authState: "checking" as AuthState,
-    backendAddress: localStorage.getItem("backendAddress") ?? "",
     running: "checking" as Running,
     networkPaused: false,
     connectedServer: [] as Which[],
@@ -94,10 +93,6 @@ export const useAppStore = defineStore("app", {
       this.token = token;
       if (token) localStorage.setItem("token", token);
       else localStorage.removeItem("token");
-    },
-    setBackendAddress(address: string) {
-      this.backendAddress = address;
-      localStorage.setItem("backendAddress", address);
     },
     setRunning(running: Running, networkPaused = false) {
       this.running = running;

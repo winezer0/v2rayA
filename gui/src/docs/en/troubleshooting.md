@@ -8,7 +8,7 @@ The service log is the first place to look: `/var/log/v2raya/v2raya.log` under t
 
 - **Core version mismatch** — the banner at the top of the page. `v2raya_core` must be the same version as `v2raya`; an `xray` or `v2ray` binary in its place is not accepted. Install both from the same release.
 - **`illegal domain rule: geosite:...`** — a rule names a category that is not in `geosite.dat`. See the routing section for which names exist.
-- **address already in use** — an inbound port is taken. Change it under Address and Ports or stop the other program. Port 53 is different: when it is busy the DNS module skips its listener there and says so in the log, and on macOS the existing resolver keeps answering.
+- **address already in use** — an inbound port is taken. Change it under Ports or stop the other program. Port 53 is different: when it is busy the DNS module skips its listener there and says so in the log, and on macOS the existing resolver keeps answering.
 - **`v2raya_core executable not found`** — the core is not next to `v2raya` or in `PATH`; pass `--v2ray-bin`.
 
 ## Nothing connects

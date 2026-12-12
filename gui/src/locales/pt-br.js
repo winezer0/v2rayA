@@ -324,16 +324,14 @@ export default {
     },
   },
   customAddressPort: {
-    title: "Endereços e portas",
-    serviceAddress: "Endereço do serviço",
+    title: "Portas",
     portSocks5: "Porta do SOCKS5",
     portHttp: "Porta do HTTP",
     portSocks5WithPac: "Porta do SOCKS5 (com regras)",
     portHttpWithPac: "Porta do HTTP (com regras)",
     portApi: "Porta da API (0 para aleatória)",
     apiServices: "Serviços de API ativados",
-    saveFailed:
-      "Falha ao salvar as configurações de endereço e porta: {message}",
+    saveFailed: "Falha ao salvar as configurações de portas: {message}",
     messages: [
       "O endereço padrão do serviço, 0.0.0.0:2017, pode ser alterado definindo a variável de ambiente <code>V2RAYA_ADDRESS</code> e o argumento de comando <code>--address</code>.",
       "Se você iniciar o contêiner Docker do v2rayA com mapeamento de portas em vez de <code>--network host</code>, poderá remapear as portas desta forma.",

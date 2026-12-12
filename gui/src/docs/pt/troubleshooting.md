@@ -8,7 +8,7 @@ Consulte primeiro o registro do serviço: `/var/log/v2raya/v2raya.log` quando ex
 
 - **Incompatibilidade de versão do núcleo** — o aviso no topo da página. O `v2raya_core` deve ter a mesma versão do `v2raya`; um binário `xray` ou `v2ray` em seu lugar não é aceito. Instale ambos da mesma versão publicada.
 - **`illegal domain rule: geosite:...`** — uma regra indica uma categoria que não está em `geosite.dat`. Veja na seção de roteamento quais nomes existem.
-- **address already in use** — uma porta de entrada está ocupada. Altere-a em Endereços e portas ou pare o outro programa. A porta 53 é diferente: quando está ocupada, o módulo DNS não abre seu serviço de escuta nessa porta e informa isso no registro; no macOS, o resolvedor existente continua respondendo.
+- **address already in use** — uma porta de entrada está ocupada. Altere-a em Portas ou pare o outro programa. A porta 53 é diferente: quando está ocupada, o módulo DNS não abre seu serviço de escuta nessa porta e informa isso no registro; no macOS, o resolvedor existente continua respondendo.
 - **`v2raya_core executable not found`** — o núcleo não está ao lado de `v2raya` nem em `PATH`; passe `--v2ray-bin`.
 
 ## Nada se conecta

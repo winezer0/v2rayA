@@ -317,15 +317,14 @@ export default {
     },
   },
   customAddressPort: {
-    title: "نشانی و پورت‌ها",
-    serviceAddress: "نشانی سرویس",
+    title: "پورت‌ها",
     portSocks5: "پورت SOCKS5",
     portHttp: "پورت HTTP",
     portSocks5WithPac: "پورت SOCKS5 (با قانون)",
     portHttpWithPac: "پورت HTTP (با قانون)",
     portApi: "پورت API (۰ برای تصادفی)",
     apiServices: "سرویس‌های API فعال",
-    saveFailed: "ذخیره تنظیمات نشانی و پورت ناموفق بود: {message}",
+    saveFailed: "ذخیره تنظیمات پورت ناموفق بود: {message}",
     messages: [
       "نشانی پیش‌فرض سرویس، یعنی 0.0.0.0:2017، با تنظیم متغیر محیطی <code>V2RAYA_ADDRESS</code> و آرگومان فرمان <code>--address</code> قابل تغییر است.",
       "اگر کانتینر Docker مربوط به v2raya را به‌جای <code>--network host</code> با نگاشت پورت اجرا کنید، می‌توانید پورت‌ها را به این روش نگاشت مجدد کنید.",

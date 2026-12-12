@@ -32,7 +32,7 @@ import {
   postV2ray,
   getTouch,
 } from "@/api";
-import { ApiError, backendAddress, currentSession } from "@/api/client";
+import { ApiError, apiRoot, currentSession } from "@/api/client";
 import { watchConnected } from "@/api/connect";
 import { errorText } from "@/api/errors";
 import type {
@@ -131,18 +131,7 @@ function labelOf(running: Running): string {
 // ---- the session -------------------------------------------------------------
 
 function applyTitle() {
-  const address = store.backendAddress;
-  const relative =
-    !address || (address.startsWith("/") && !address.startsWith("//"));
-  let host = location.host;
-  if (!relative) {
-    try {
-      host = new URL(address).host;
-    } catch {
-      host = address;
-    }
-  }
-  document.title = `v2rayA - ${host}`;
+  document.title = `v2rayA - ${location.host}`;
 }
 
 // No token: ask whether an account exists, with a few retries in case the
@@ -175,7 +164,9 @@ async function askForLogin() {
       banner.show({
         key: "login",
         kind: "warning",
-        text: t("axios.messages.noBackendFound", { url: backendAddress() }),
+        text: t("axios.messages.noBackendFound", {
+          url: `${location.origin}${apiRoot()}`,
+        }),
         action: {
           label: t("operations.refresh"),
           onClick: () => {

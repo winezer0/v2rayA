@@ -1,6 +1,6 @@
-// A session is one token on one backend. Logging in or out and changing
-// the backend address reset it; the old GUI rebuilt its whole root for
-// that. Here the reset is an explicit order: stop what the session started,
+// A session is one token on one backend. Logging in or out resets it; the
+// old GUI rebuilt its whole root for that. Here the reset is an explicit
+// order: stop what the session started,
 // refuse late responses, close what is on screen, reset the stores, start
 // again.
 import { getActivePinia, type Pinia } from "pinia";
@@ -28,7 +28,6 @@ export function setSessionStarter(fn: () => void | Promise<void>): void {
 
 export interface SessionChange {
   token?: string;
-  backendAddress?: string;
 }
 
 /** resetSession tears the current session down in order and starts the next one. */
@@ -52,8 +51,6 @@ export async function resetSession(
   await new Promise((r) => setTimeout(r, 0));
   // 4. the stores, then the facts that identify the next session
   app.$reset();
-  if (change.backendAddress !== undefined)
-    app.setBackendAddress(change.backendAddress);
   if (change.token !== undefined) app.setToken(change.token);
   // 5. up again
   await starter?.();

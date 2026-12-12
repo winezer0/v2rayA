@@ -318,15 +318,14 @@ export default {
     },
   },
   customAddressPort: {
-    title: "주소 및 포트",
-    serviceAddress: "서비스 주소",
+    title: "포트",
     portSocks5: "SOCKS5 포트",
     portHttp: "HTTP 포트",
     portSocks5WithPac: "SOCKS5 포트(규칙 포함)",
     portHttpWithPac: "HTTP 포트(규칙 포함)",
     portApi: "API 포트 (0이면 무작위)",
     apiServices: "활성화된 API 서비스",
-    saveFailed: "주소 및 포트 설정 저장 실패: {message}",
+    saveFailed: "포트 설정 저장 실패: {message}",
     messages: [
       "서비스 주소 기본값 0.0.0.0:2017은 환경 변수 <code>V2RAYA_ADDRESS</code>와 명령줄 인자 <code>--address</code>로 변경할 수 있습니다.",
       "<code>--network host</code> 대신 포트 매핑으로 v2raya Docker 컨테이너를 시작했다면 이 방식으로 포트를 다시 매핑할 수 있습니다.",

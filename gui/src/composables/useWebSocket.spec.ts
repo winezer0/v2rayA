@@ -28,7 +28,7 @@ afterEach(() => {
 describe("the message socket", () => {
   test("uses a short-lived ticket instead of the saved JWT in its URL", async () => {
     vi.stubGlobal("WebSocket", FakeWebSocket);
-    localStorage.setItem("backendAddress", "http://backend.test:2017");
+    localStorage.setItem("apiBasePath", "/proxy");
     localStorage.setItem("token", "long-lived-session-token");
     const requestTicket = vi.fn().mockResolvedValue("short-lived-ticket");
     const socket = createMessageSocket({
@@ -43,7 +43,7 @@ describe("the message socket", () => {
     expect(requestTicket).toHaveBeenCalledOnce();
     expect(FakeWebSocket.instances).toHaveLength(1);
     expect(FakeWebSocket.instances[0].url).toBe(
-      "ws://backend.test:2017/api/message?ticket=short-lived-ticket",
+      `ws://${location.host}/proxy/api/message?ticket=short-lived-ticket`,
     );
     expect(FakeWebSocket.instances[0].url).not.toContain(
       "long-lived-session-token",

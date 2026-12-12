@@ -21,13 +21,13 @@ describe("resetSession runs the teardown in order", () => {
     const app = useAppStore(pinia);
     app.setRunning("running");
     setSessionStarter(async () => {
-      order.push(`start:${app.token}@${app.backendAddress}:${app.running}`);
+      order.push(`start:${app.token}:${app.running}`);
     });
-    await resetSession({ token: "tok-2", backendAddress: "http://b" }, pinia);
+    await resetSession({ token: "tok-2" }, pinia);
     expect(order).toEqual([
       "teardown",
       "dialog closed",
-      "start:tok-2@http://b:checking",
+      "start:tok-2:checking",
     ]);
     expect(dialogState.stack).toHaveLength(0);
     expect(noticeState.current).toBeNull();

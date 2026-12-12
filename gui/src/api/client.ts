@@ -34,7 +34,6 @@ export class ApiError extends Error {
     this.body = extra.body;
   }
 }
-
 /** The backend's response envelope. */
 export interface ApiEnvelope<T> {
   code: "SUCCESS" | "FAIL" | string;
@@ -44,13 +43,16 @@ export interface ApiEnvelope<T> {
   data: T;
 }
 
-/** The backend address as stored; empty means same origin. */
-export function backendAddress(): string {
-  return localStorage.getItem("backendAddress") ?? "";
+/** The reverse-proxy path under the current origin; empty means the root. */
+export function apiBasePath(): string {
+  const path = localStorage.getItem("apiBasePath") ?? "";
+  return path.startsWith("/") && !path.startsWith("//")
+    ? path.replace(/\/+$/, "")
+    : "";
 }
 
 export function apiRoot(): string {
-  return `${backendAddress()}/api`;
+  return `${apiBasePath()}/api`;
 }
 
 // Per-operation timeouts the old components set on their calls; the
@@ -63,7 +65,7 @@ export const timeouts = {
 } as const;
 
 // A session is one token on one backend. Requests carry the session's
-// number; when the session is reset (logout, another backend) the ones in
+// number; when the session is reset (login or logout) the ones in
 // flight are aborted and a response that still arrives is refused, so it
 // cannot write into the new session's state.
 let sessionNumber = 0;
@@ -111,8 +113,7 @@ export const client = axios.create({
 
 client.interceptors.request.use((config) => {
   const url = config.url ?? "";
-  // Only the backend that issued the token gets it: the address dialog
-  // probes a user-typed URL with /api/version and that must go bare.
+  // The token belongs to this same-origin API session.
   const token = localStorage.getItem("token");
   if (token !== null && url.startsWith(apiRoot())) {
     config.headers = config.headers ?? {};
@@ -241,16 +242,4 @@ export async function call<T>(
       body,
     });
   }
-}
-
-/** probe asks another backend for its version without credentials; the address dialog uses it. */
-export async function probe(
-  address: string,
-  timeout = 5_000,
-): Promise<ApiEnvelope<{ version: string }>> {
-  const res = await axios.get<ApiEnvelope<{ version: string }>>(
-    `${address}/api/version`,
-    { timeout },
-  );
-  return res.data;
 }

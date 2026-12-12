@@ -320,15 +320,14 @@ export default {
     },
   },
   customAddressPort: {
-    title: "Address and Ports",
-    serviceAddress: "Address of Service",
+    title: "Ports",
     portSocks5: "Port of SOCKS5",
     portHttp: "Port of HTTP",
     portSocks5WithPac: "Port of SOCKS5(with Rule)",
     portHttpWithPac: "Port of HTTP(with Rule)",
     portApi: "Port of api (0 for random)",
     apiServices: "Enabled api service",
-    saveFailed: "Failed to save address and port settings: {message}",
+    saveFailed: "Failed to save port settings: {message}",
     messages: [
       "Service address default as 0.0.0.0:2017 can be changed by setting environment variable <code>V2RAYA_ADDRESS</code> and command argument<code>--address</code>.",
       "If you start v2raya docker container with port mapping instead of <code>--network host</code>, you can remapping ports in this way.",

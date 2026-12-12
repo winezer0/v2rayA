@@ -8,7 +8,6 @@ import { mdiEye, mdiEyeOff } from "@mdi/js";
 import { postAccount, postLocalLogin, postLogin } from "@/api";
 import { errorText } from "@/api/errors";
 import { useNotify } from "@/composables/useNotify";
-import { useDialog } from "@/composables/useDialog";
 import { resetSession } from "@/session";
 import logo from "@/assets/img/v2raya-icon.svg";
 
@@ -61,11 +60,6 @@ async function localLogin() {
   } finally {
     submitting.value = false;
   }
-}
-
-async function openAddress() {
-  const { default: PortsDialog } = await import("@/dialogs/settings/Ports.vue");
-  useDialog().open(PortsDialog, {}, { width: 520 });
 }
 </script>
 
@@ -136,9 +130,6 @@ async function openAddress() {
       </div>
     </v-card-text>
     <v-card-actions class="px-6 pb-4">
-      <v-btn variant="text" @click="openAddress">
-        {{ t("customAddressPort.serviceAddress") }}
-      </v-btn>
       <v-spacer />
       <v-btn
         variant="flat"

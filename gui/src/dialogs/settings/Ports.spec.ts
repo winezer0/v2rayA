@@ -1,25 +1,16 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { enableAutoUnmount, flushPromises } from "@vue/test-utils";
-import type * as ApiClient from "@/api/client";
 import { mountWithApp } from "@/test/mount";
 import { closeAllDialogs, dialogState } from "@/composables/useDialog";
 import { closeAllNotices, noticeState } from "@/composables/useNotify";
-import { useAppStore } from "@/stores/app";
 import en from "@/locales/en";
 
 const api = vi.hoisted(() => ({
   getPorts: vi.fn(),
   putPorts: vi.fn(),
-  probe: vi.fn(),
-  resetSession: vi.fn(),
 }));
 vi.mock("@/api", () => api);
-vi.mock("@/api/client", async (importOriginal) => ({
-  ...(await importOriginal<typeof ApiClient>()),
-  probe: api.probe,
-}));
-vi.mock("@/session", () => ({ resetSession: api.resetSession }));
 
 import PortsDialog from "./Ports.vue";
 
@@ -35,12 +26,10 @@ const loaded = {
 beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
-  localStorage.setItem("backendAddress", "http://localhost:2017");
   closeAllDialogs();
   closeAllNotices();
   api.getPorts.mockResolvedValue(structuredClone(loaded));
   api.putPorts.mockResolvedValue({});
-  api.probe.mockResolvedValue({ code: "SUCCESS", data: { version: "2" } });
 });
 afterEach(() => {
   closeAllDialogs();
@@ -48,14 +37,12 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe("the address and ports dialog", () => {
-  test("loads the fields and saves the legacy integer body without response-only fields", async () => {
+describe("the ports dialog", () => {
+  test("loads and saves the port fields without exposing a service target", async () => {
     const w = mountWithApp(PortsDialog);
     await flushPromises();
     expect(api.getPorts).toHaveBeenCalledOnce();
-    expect(
-      w.get<HTMLInputElement>('input[name="backendAddress"]').element.value,
-    ).toBe("http://localhost:2017");
+    expect(w.find('input[name="backendAddress"]').exists()).toBe(false);
     const expected = {
       socks5: 20170,
       http: 20171,
@@ -76,9 +63,6 @@ describe("the address and ports dialog", () => {
     w.getComponent({ name: "VSelect" }).vm.$emit("update:modelValue", [
       "HandlerService",
     ]);
-    await w
-      .get('input[name="backendAddress"]')
-      .setValue("http://localhost:2017/");
     await w.get("form").trigger("submit");
     await flushPromises();
     expect(api.putPorts).toHaveBeenCalledWith({
@@ -88,7 +72,6 @@ describe("the address and ports dialog", () => {
       httpWithPac: 20173,
       api: { port: 23457, services: ["HandlerService"] },
     });
-    expect(api.probe).not.toHaveBeenCalled();
     expect(w.emitted("close")).toEqual([[true]]);
     expect(w.find("code").exists()).toBe(false);
     expect(
@@ -99,51 +82,18 @@ describe("the address and ports dialog", () => {
     ).toContain("V2RAYA_ADDRESS");
   });
 
-  test("hides ports for a changed address and switches the session only after probing", async () => {
-    let finish!: () => void;
-    api.probe.mockImplementation(
-      () =>
-        new Promise<void>((resolve) => {
-          finish = resolve;
-        }),
-    );
+  test("keeps port fields unavailable when the current backend cannot load them", async () => {
+    api.getPorts.mockRejectedValue(new Error("unreachable"));
     const w = mountWithApp(PortsDialog);
     await flushPromises();
-    await w.get('input[name="backendAddress"]').setValue("/proxy/");
     expect(w.find('input[name="socks5"]').exists()).toBe(false);
+    expect(w.get(".v-alert").text()).toContain("unreachable");
     await w.get("form").trigger("submit");
-    expect(api.probe).toHaveBeenCalledWith("/proxy");
-    expect(useAppStore().backendAddress).toBe("http://localhost:2017");
-    expect(api.resetSession).not.toHaveBeenCalled();
-    finish();
-    await flushPromises();
-    expect(useAppStore().backendAddress).toBe("/proxy");
-    expect(localStorage.getItem("backendAddress")).toBe("/proxy");
-    expect(api.resetSession).toHaveBeenCalledWith({ backendAddress: "/proxy" });
     expect(api.putPorts).not.toHaveBeenCalled();
-    expect(w.emitted("close")).toEqual([[true]]);
+    expect(noticeState.current?.text).toContain("unreachable");
   });
 
-  test("rejects an invalid address and preserves the session when the probe fails", async () => {
-    const w = mountWithApp(PortsDialog);
-    await flushPromises();
-    await w.get('input[name="backendAddress"]').setValue("localhost:2017");
-    await w.get("form").trigger("submit");
-    expect(api.probe).not.toHaveBeenCalled();
-    api.probe.mockRejectedValue(new Error("offline"));
-    await w
-      .get('input[name="backendAddress"]')
-      .setValue("https://other.example");
-    await w.get("form").trigger("submit");
-    await flushPromises();
-    expect(api.probe).toHaveBeenCalledWith("https://other.example");
-    expect(noticeState.current?.text).toContain("offline");
-    expect(useAppStore().backendAddress).toBe("http://localhost:2017");
-    expect(api.resetSession).not.toHaveBeenCalled();
-    expect(w.emitted("close")).toBeUndefined();
-  });
-
-  test("opens the custom inbound dialog from address and ports", async () => {
+  test("opens the custom inbound dialog from ports", async () => {
     const w = mountWithApp(PortsDialog);
     await flushPromises();
     expect(w.find('input[name="vmess"]').exists()).toBe(false);
@@ -154,18 +104,5 @@ describe("the address and ports dialog", () => {
     expect(dialogState.stack.at(-1)?.component.name).toBe(
       "CustomInboundDialog",
     );
-  });
-
-  test("can select the same-origin backend when loading the old backend fails", async () => {
-    api.getPorts.mockRejectedValue(new Error("unreachable"));
-    const w = mountWithApp(PortsDialog);
-    await flushPromises();
-    expect(w.find('input[name="socks5"]').exists()).toBe(false);
-    expect(w.get(".v-alert").text()).toContain("unreachable");
-    await w.get('input[name="backendAddress"]').setValue("");
-    await w.get("form").trigger("submit");
-    await flushPromises();
-    expect(api.probe).toHaveBeenCalledWith("");
-    expect(api.resetSession).toHaveBeenCalledWith({ backendAddress: "" });
   });
 });

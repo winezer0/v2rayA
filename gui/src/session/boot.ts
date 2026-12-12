@@ -5,24 +5,21 @@ import i18n from "@/plugins/i18n";
 import "@/plugins/dayjs";
 import { vuetify } from "@/theme";
 
-function initializeBackendAddress(): void {
+export function initializeApiBasePath(): void {
+  const legacyAddress = localStorage.getItem("backendAddress");
   // Reverse-proxy deployments serve the GUI and API under the same path prefix.
-  const address = localStorage.getItem("backendAddress");
   const prefix = window.location.pathname.match(
     /^(.*)\/(?:login|setting|log|server|rule|running)?\/?$/,
   )?.[1];
-  if (
-    prefix &&
-    prefix !== "/" &&
-    (!address || (address.startsWith("/") && !address.startsWith("//")))
-  ) {
-    localStorage.setItem("backendAddress", prefix);
-  } else if (address === null) {
-    localStorage.setItem("backendAddress", "");
-  }
+  const basePath = prefix && prefix !== "/" ? prefix : "";
+  // A saved token must not follow a legacy backend target to the current service.
+  if (legacyAddress && legacyAddress.replace(/\/+$/, "") !== basePath)
+    localStorage.removeItem("token");
+  localStorage.removeItem("backendAddress");
+  localStorage.setItem("apiBasePath", basePath);
 }
 
 export function buildApp() {
-  initializeBackendAddress();
+  initializeApiBasePath();
   return createApp(AppShell).use(createPinia()).use(vuetify).use(i18n);
 }

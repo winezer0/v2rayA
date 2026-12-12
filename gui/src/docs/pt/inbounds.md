@@ -4,7 +4,7 @@ Uma entrada é uma porta na qual o núcleo aceita conexões de aplicativos ou de
 
 ## Entradas integradas
 
-**Configurações → Endereços e portas** define essas entradas; 0 fecha uma entrada de proxy e permite que a porta da API seja escolhida aleatoriamente.
+**Configurações → Portas** define essas entradas; 0 fecha uma entrada de proxy e permite que a porta da API seja escolhida aleatoriamente.
 
 | Entrada           | Padrão     | Roteamento                                                                               |
 | ----------------- | ---------- | ---------------------------------------------------------------------------------------- |

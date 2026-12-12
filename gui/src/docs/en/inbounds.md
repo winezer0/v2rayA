@@ -4,7 +4,7 @@ An inbound is a port on which the core accepts connections from applications or 
 
 ## Built-in inbounds
 
-**Settings → Address and Ports** sets them; 0 closes a proxy inbound and lets the API port be chosen at random.
+**Settings → Ports** sets them; 0 closes a proxy inbound and lets the API port be chosen at random.
 
 | Inbound           | Default | Routing                                                            |
 | ----------------- | ------- | ------------------------------------------------------------------ |

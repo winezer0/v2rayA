@@ -490,7 +490,6 @@ defineExpose({ sync: () => settings.load() });
         <v-list-subheader>{{ t("setting.sections.more") }}</v-list-subheader>
         <SettingRow
           :title="t('customAddressPort.title')"
-          :subtitle="t('customAddressPort.serviceAddress')"
           action
           @click="openPorts"
         />

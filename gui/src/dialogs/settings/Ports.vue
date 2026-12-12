@@ -3,11 +3,9 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { mdiPlus } from "@mdi/js";
 import { getPorts, putPorts } from "@/api";
-import { probe } from "@/api/client";
 import { errorText } from "@/api/errors";
 import { useDialog, useNotify } from "@/composables";
 import DocsLink from "@/components/DocsLink.vue";
-import { resetSession } from "@/session";
 import { useAppStore } from "@/stores/app";
 import CustomInboundDialog from "./CustomInbound.vue";
 
@@ -17,7 +15,6 @@ const { t } = useI18n();
 const store = useAppStore();
 const { open } = useDialog();
 const notify = useNotify();
-const address = ref(store.backendAddress);
 const ports = reactive({
   socks5: "20170",
   http: "20171",
@@ -50,10 +47,6 @@ const fields = [
   },
   { key: "api", label: "customAddressPort.portApi", placeholder: "0" },
 ] as const;
-const normalizedAddress = computed(() => address.value.replace(/\/$/, ""));
-const addressChanged = computed(
-  () => normalizedAddress.value !== store.backendAddress.replace(/\/$/, ""),
-);
 const messages = computed(() =>
   [
     ...(store.docker
@@ -85,28 +78,20 @@ async function save(event: Event) {
   if (
     saving.value ||
     loading.value ||
+    !backendReady.value ||
     !(event.target as HTMLFormElement).reportValidity()
   )
     return;
   saving.value = true;
-  const nextAddress = normalizedAddress.value;
   try {
-    if (backendReady.value && !addressChanged.value) {
-      await putPorts({
-        socks5: parseInt(ports.socks5),
-        http: parseInt(ports.http),
-        socks5WithPac: parseInt(ports.socks5WithPac),
-        httpWithPac: parseInt(ports.httpWithPac),
-        api: { port: parseInt(ports.api), services: services.value },
-      });
-      store.setBackendAddress(nextAddress);
-      emit("close", true);
-    } else {
-      await probe(nextAddress);
-      store.setBackendAddress(nextAddress);
-      emit("close", true);
-      await resetSession({ backendAddress: nextAddress });
-    }
+    await putPorts({
+      socks5: parseInt(ports.socks5),
+      http: parseInt(ports.http),
+      socks5WithPac: parseInt(ports.socks5WithPac),
+      httpWithPac: parseInt(ports.httpWithPac),
+      api: { port: parseInt(ports.api), services: services.value },
+    });
+    emit("close", true);
   } catch (err) {
     notify.warning(
       t("customAddressPort.saveFailed", { message: errorText(err) }),
@@ -126,15 +111,6 @@ async function save(event: Event) {
       </v-card-title>
     </v-card-item>
     <v-card-text class="px-6">
-      <v-text-field
-        v-model="address"
-        name="backendAddress"
-        :label="t('customAddressPort.serviceAddress')"
-        placeholder="http://localhost:2017"
-        pattern="(https?://.+|/.+)"
-        :disabled="saving"
-        dir="ltr"
-      />
       <v-skeleton-loader v-if="loading" type="list-item-two-line@3" />
       <v-alert
         v-else-if="loadError"
@@ -145,7 +121,7 @@ async function save(event: Event) {
         {{ loadError }}
       </v-alert>
       <v-expand-transition>
-        <v-sheet v-if="backendReady && !addressChanged" color="transparent">
+        <v-sheet v-if="backendReady" color="transparent">
           <v-row dense>
             <v-col v-for="field in fields" :key="field.key" cols="12" sm="6">
               <v-text-field
@@ -204,7 +180,7 @@ async function save(event: Event) {
         color="primary"
         variant="flat"
         :loading="saving"
-        :disabled="loading"
+        :disabled="loading || !backendReady"
       >
         {{ t("operations.confirm") }}
       </v-btn>

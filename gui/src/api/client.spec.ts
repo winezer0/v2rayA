@@ -72,7 +72,7 @@ client.defaults.adapter = async (config) => {
 
 beforeEach(() => {
   sent.length = 0;
-  localStorage.setItem("backendAddress", "http://backend.test:2017");
+  localStorage.setItem("apiBasePath", "/proxy");
   localStorage.setItem("token", "tok-1");
   reply = async () => ({
     status: 200,
@@ -82,6 +82,7 @@ beforeEach(() => {
 
 describe("the client sends what the old components sent", () => {
   test("token and request id only on the backend's own requests", async () => {
+    expect(apiRoot()).toBe("/proxy/api");
     await call({ url: "touch", method: "get" });
     expect(sent[0].url).toBe(`${apiRoot()}/touch`);
     expect(sent[0].headers["X-Session-Token"]).toBe("tok-1");
@@ -95,6 +96,13 @@ describe("the client sends what the old components sent", () => {
     expect(sent[1].headers["X-Session-Token"]).toBeUndefined();
     expect(sent[1].headers.Authorization).toBeUndefined();
     expect(sent[1].headers["X-V2raya-Request-Id"]).toBeUndefined();
+  });
+
+  test("ignores a stored base that is not a same-origin path", async () => {
+    localStorage.setItem("apiBasePath", "https://backend.test");
+    await call({ url: "touch", method: "get" });
+    expect(apiRoot()).toBe("/api");
+    expect(sent[0].url).toBe("/api/touch");
   });
 
   test("object query parameters go as JSON text", async () => {

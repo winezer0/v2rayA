@@ -8,7 +8,7 @@
 
 - **内核版本不匹配**：页面顶部的横幅。`v2raya_core` 必须与 `v2raya` 版本相同；放在它位置上的 `xray` 或 `v2ray` 不被接受。安装同一版本发布中的 `v2raya` 与 `v2raya_core`。
 - **`illegal domain rule: geosite:...`**：规则用了 `geosite.dat` 里没有的类别。可用的名称见分流规则一节。
-- **address already in use**：入站端口被占用。在地址与端口里改端口，或停止占用的程序。53 端口不同：被占用时 DNS 模块跳过那个监听并写入日志，macOS 上由原有解析器继续回答。
+- **address already in use**：入站端口被占用。在端口设置里改端口，或停止占用的程序。53 端口不同：被占用时 DNS 模块跳过那个监听并写入日志，macOS 上由原有解析器继续回答。
 - **`v2raya_core executable not found`**：内核不在 `v2raya` 同目录也不在 `PATH` 中；用 `--v2ray-bin` 指定。
 
 ## 无法连接

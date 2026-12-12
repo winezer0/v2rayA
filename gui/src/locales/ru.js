@@ -320,15 +320,14 @@ export default {
     },
   },
   customAddressPort: {
-    title: "Адреса и порты",
-    serviceAddress: "Адрес сервиса",
+    title: "Порты",
     portSocks5: "Порт SOCKS5",
     portHttp: "Порт HTTP",
     portSocks5WithPac: "Порт SOCKS5 (с правилами)",
     portHttpWithPac: "Порт HTTP (с правилами)",
     portApi: "Порт API (0 — случайный)",
     apiServices: "Включённые службы API",
-    saveFailed: "Не удалось сохранить настройки адресов и портов: {message}",
+    saveFailed: "Не удалось сохранить настройки портов: {message}",
     messages: [
       "Адрес сервиса по умолчанию — 0.0.0.0:2017; его можно изменить переменной окружения <code>V2RAYA_ADDRESS</code> и аргументом командной строки <code>--address</code>.",
       "Если запустить контейнер Docker v2raya с сопоставлением портов вместо <code>--network host</code>, порты можно переназначить таким образом.",
