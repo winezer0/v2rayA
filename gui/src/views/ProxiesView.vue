@@ -102,7 +102,7 @@ onMounted(sync);
         >{{ t("proxies.newNode") }}</v-btn
       >
       <v-btn
-        v-if="rows.length || loading || loadError"
+        v-if="rows.length || loadError"
         variant="flat"
         color="primary"
         :prepend-icon="mdiTrayArrowDown"
@@ -126,7 +126,10 @@ onMounted(sync);
     />
     <template v-else-if="!loadError || rows.length">
       <section>
-        <div class="proxies__row mb-3">
+        <div
+          class="proxies__row mb-3"
+          :class="{ 'proxies__row--compact': compact }"
+        >
           <h2 class="md3-title-medium ma-0 me-2">
             {{ t("common.nodes") }}
             <span class="md3-label-medium text-on-surface-variant ms-1">{{
@@ -409,6 +412,13 @@ onMounted(sync);
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+.proxies__row--compact > h2 {
+  flex-basis: 100%;
+}
+.proxies__row--compact .proxies__source {
+  flex-basis: 100%;
+  max-width: none;
 }
 .proxies__label {
   min-width: 40px;

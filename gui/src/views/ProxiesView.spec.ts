@@ -111,6 +111,24 @@ describe("unified proxies page", () => {
     await button("Import").trigger("click");
     expect(dialogState.stack.at(-1)?.component).toBe(ImportDialog);
   });
+  test("does not show the toolbar import button during an empty initial load", async () => {
+    wrapper.unmount();
+    const empty = fixture();
+    empty.touch.servers = [];
+    empty.touch.subscriptions = [];
+    let resolveTouch!: (response: ReturnType<typeof fixture>) => void;
+    vi.mocked(getTouch).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveTouch = resolve;
+      }),
+    );
+    wrapper = mountWithApp(ProxiesView);
+    expect(wrapper.get(".proxies__toolbar").text()).not.toContain("Import");
+    resolveTouch(empty);
+    await flushPromises();
+    expect(wrapper.get(".proxies__toolbar").text()).not.toContain("Import");
+    expect(wrapper.get(".v-empty-state").text()).toContain("Import");
+  });
   test("Ctrl+A selects every listed node in the list view and Escape clears", async () => {
     window.dispatchEvent(
       new KeyboardEvent("keydown", { key: "a", ctrlKey: true }),
@@ -197,6 +215,16 @@ describe("unified proxies page", () => {
     expect(listItem("Delete")).toBeTruthy();
     expect(listItem("Export to clipboard")).toBeTruthy();
     expect(listItem("Export to TXT file")).toBeTruthy();
+  });
+  test("on a phone the node count and source filter use compact row layout", async () => {
+    wrapper.unmount();
+    asPhone();
+    wrapper = mountWithApp(ProxiesView);
+    await flushPromises();
+    expect(wrapper.get(".proxies__row").classes()).toContain(
+      "proxies__row--compact",
+    );
+    expect(wrapper.find(".proxies__source").exists()).toBe(true);
   });
   test("the node menu adds the node to the group picked from its submenu", async () => {
     const card = wrapper.findAllComponents(NodeCard)[0];
@@ -286,6 +314,7 @@ describe("unified proxies page", () => {
     vi.mocked(getTouch).mockRejectedValueOnce(new Error("backend unavailable"));
     wrapper = mountWithApp(ProxiesView);
     await flushPromises();
+    expect(wrapper.get(".proxies__toolbar").text()).toContain("Import");
     expect(wrapper.get('[role="alert"]').text()).toContain(
       "backend unavailable",
     );
