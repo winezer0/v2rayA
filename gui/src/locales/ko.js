@@ -232,6 +232,9 @@ export default {
     username: "사용자 이름",
     password: "비밀번호",
     failed: "로그인 실패: {message}",
+    or: "또는",
+    local: "이 장치에서 로그인",
+    localFailed: "로컬 로그인 실패: {message}",
   },
   connection: {
     checkFailed: "연결 확인 실패: {message}",
@@ -847,6 +850,7 @@ export default {
     INVALID_KIND: "잘못된 가져오기 종류: {kind}",
     BAD_REQUEST: "잘못된 요청: {field} 필요.",
     WRONG_CREDENTIALS: "사용자 이름 또는 비밀번호가 잘못됨.",
+    LOCAL_AUTH_UNAVAILABLE: "이 요청에서는 로컬 로그인을 사용할 수 없습니다.",
     USERNAME_TAKEN: "사용자 이름 {username} 사용 중.",
     ACCOUNT_EXISTS: "이미 계정이 존재함.",
     SESSION_EXPIRED: "세션 만료. 다시 로그인하세요.",

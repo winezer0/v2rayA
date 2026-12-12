@@ -2,6 +2,12 @@
 
 每个参数都有同名的环境变量：`--log-level` 对应 `V2RAYA_LOG_LEVEL`。Linux 的服务单元设置了 `V2RAYA_LOG_FILE` 并读取 `/etc/default/v2raya`；其余保持默认。下表从正在运行的服务读取，显示的是声明的默认值而不是当前生效值；默认值为空的参数在启动时计算。
 
+## 本机免密登录
+
+此功能默认关闭。仅在直接运行的本机实例上启用：设置 `V2RAYA_LOCAL_AUTH_BYPASS=true`，并将监听地址绑定到 `localhost`、`127.0.0.1` 或 `::1`（例如 `V2RAYA_ADDRESS=127.0.0.1:2017`）。必须先创建管理账号。本设置不会修改监听地址，也不会关闭 API 认证。无效布尔值按现有启动配置错误策略处理。
+
+只有后端确认浏览器请求同源且 TCP 连接直接来自回环地址时，登录页才显示本机登录入口。签发的会话仍需认证，并且每次 API 和 WebSocket 请求都会重新校验回环来源与同源关系。不支持转发头或反向代理。容器、systemd 和可识别的受监督服务仍要求管理密钥；远程和局域网客户端仍使用管理账号与密码登录。
+
 ## 钩子
 
 `--transparent-hook` 指定一个可执行文件，在透明代理安装前后和卸载前后执行，参数为 `--transparent-type=<redirect|tproxy|tun|system_proxy>`、`--stage=<pre-start|post-start|pre-stop|post-stop>` 与 `--v2raya-confdir=<目录>`。`--core-hook` 在内核启动前后和停止前后执行，参数为 `--stage` 与 `--v2raya-confdir`。**自动路由**关闭时 `tun` 使用的路由脚本是另一项设置：**配置路由脚本**。

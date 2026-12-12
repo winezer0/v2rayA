@@ -175,7 +175,9 @@ client.interceptors.response.use(
         body: err.response.data,
       });
       const isAuthAction =
-        url.includes("/api/login") || url.includes("/api/account");
+        url.includes("/api/login") ||
+        url.includes("/api/local-login") ||
+        url.includes("/api/account");
       if (err.response.status === 401 && !isAuthAction) {
         hooks.onUnauthorized?.();
       }

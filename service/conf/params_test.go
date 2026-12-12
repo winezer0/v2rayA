@@ -15,6 +15,9 @@ func TestParametersFollowTheStructTags(t *testing.T) {
 	if address.Short != "a" || address.Env != "V2RAYA_ADDRESS" || address.Default != "0.0.0.0:2017" {
 		t.Errorf("--address = %+v", address)
 	}
+	if p, ok := byFlag["--local-auth-bypass"]; !ok || p.Env != "V2RAYA_LOCAL_AUTH_BYPASS" || p.Default != "false" {
+		t.Errorf("--local-auth-bypass = %+v, present %v", p, ok)
+	}
 	if p, ok := byFlag["--core-startup-timeout"]; !ok || p.Env != "V2RAYA_CORE_STARTUP_TIMEOUT" {
 		t.Errorf("--core-startup-timeout = %+v, present %v", p, ok)
 	}

@@ -234,6 +234,9 @@ export default {
     username: "Username",
     password: "Password",
     failed: "Login failed: {message}",
+    or: "or",
+    local: "Sign in on this device",
+    localFailed: "Local sign-in failed: {message}",
   },
   connection: {
     checkFailed: "Connection check failed: {message}",
@@ -857,6 +860,7 @@ export default {
     INVALID_KIND: "Invalid import kind: {kind}",
     BAD_REQUEST: "Invalid request: expected {field}.",
     WRONG_CREDENTIALS: "Wrong username or password.",
+    LOCAL_AUTH_UNAVAILABLE: "Local sign-in is not available for this request.",
     USERNAME_TAKEN: "Username {username} is already taken.",
     ACCOUNT_EXISTS: "An account already exists.",
     SESSION_EXPIRED: "Your session has expired. Sign in again.",

@@ -2,3 +2,7 @@
 # Everything has defaults so you only need to uncomment things you want to
 # change
 
+# Password-free login is opt-in. When enabled, the service binds only to
+# 127.0.0.1, regardless of the configured listening address.
+# V2RAYA_LOCAL_AUTH_BYPASS=true
+

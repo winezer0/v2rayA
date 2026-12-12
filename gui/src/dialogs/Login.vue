@@ -5,14 +5,14 @@
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { mdiEye, mdiEyeOff } from "@mdi/js";
-import { postAccount, postLogin } from "@/api";
+import { postAccount, postLocalLogin, postLogin } from "@/api";
 import { errorText } from "@/api/errors";
 import { useNotify } from "@/composables/useNotify";
 import { useDialog } from "@/composables/useDialog";
 import { resetSession } from "@/session";
 import logo from "@/assets/img/v2raya-icon.svg";
 
-const props = defineProps<{ first: boolean }>();
+const props = defineProps<{ first: boolean; localAuthAvailable: boolean }>();
 const emit = defineEmits<{ close: [] }>();
 defineOptions({ name: "LoginDialog" });
 const { t } = useI18n();
@@ -22,9 +22,11 @@ const username = ref("");
 const password = ref("");
 const showPassword = ref(false);
 const submitting = ref(false);
+const localLoginError = ref("");
 
 async function submit() {
   if (submitting.value) return;
+  localLoginError.value = "";
   submitting.value = true;
   try {
     const body = { username: username.value, password: password.value };
@@ -39,6 +41,23 @@ async function submit() {
         message: errorText(err),
       }),
     );
+  } finally {
+    submitting.value = false;
+  }
+}
+
+async function localLogin() {
+  if (submitting.value || props.first || !props.localAuthAvailable) return;
+  submitting.value = true;
+  localLoginError.value = "";
+  try {
+    const { token } = await postLocalLogin();
+    emit("close");
+    await resetSession({ token });
+  } catch (err) {
+    localLoginError.value = t("login.localFailed", {
+      message: errorText(err),
+    });
   } finally {
     submitting.value = false;
   }
@@ -91,6 +110,30 @@ async function openAddress() {
         <p>{{ t("register.messages.1") }}</p>
         <p>{{ t("register.messages.2") }}</p>
       </v-alert>
+      <div
+        v-if="!first && localAuthAvailable"
+        class="d-flex flex-column ga-3 mt-2"
+      >
+        <v-divider>{{ t("login.or") }}</v-divider>
+        <v-alert
+          v-if="localLoginError"
+          type="error"
+          variant="tonal"
+          density="compact"
+          role="alert"
+        >
+          {{ localLoginError }}
+        </v-alert>
+        <v-btn
+          variant="tonal"
+          color="primary"
+          :loading="submitting"
+          :disabled="submitting"
+          @click="localLogin"
+        >
+          {{ t("login.local") }}
+        </v-btn>
+      </div>
     </v-card-text>
     <v-card-actions class="px-6 pb-4">
       <v-btn variant="text" @click="openAddress">

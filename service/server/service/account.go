@@ -2,7 +2,6 @@ package service
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/v2rayA/v2rayA/common"
 	"github.com/v2rayA/v2rayA/db/configure"
@@ -13,7 +12,7 @@ func Login(username, password string) (token string, err error) {
 	if !IsValidAccount(username, password) {
 		return "", common.Coded("WRONG_CREDENTIALS", fmt.Errorf("wrong username or password"), nil)
 	}
-	dur := 30 * 24 * time.Hour
+	dur := jwt.SessionLifetime
 	return jwt.MakeJWT(map[string]string{
 		"uname": username,
 	}, &dur)

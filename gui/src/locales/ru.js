@@ -235,6 +235,9 @@ export default {
     username: "Имя пользователя",
     password: "Пароль",
     failed: "Не удалось войти: {message}",
+    or: "или",
+    local: "Войти на этом устройстве",
+    localFailed: "Не удалось выполнить локальный вход: {message}",
   },
   connection: {
     checkFailed: "Не удалось проверить соединение: {message}",
@@ -863,6 +866,7 @@ export default {
     INVALID_KIND: "Недопустимый тип импорта: {kind}",
     BAD_REQUEST: "Недопустимый запрос: ожидается {field}.",
     WRONG_CREDENTIALS: "Неверное имя пользователя или пароль.",
+    LOCAL_AUTH_UNAVAILABLE: "Локальный вход недоступен для этого запроса.",
     USERNAME_TAKEN: "Имя пользователя {username} уже занято.",
     ACCOUNT_EXISTS: "Учётная запись уже существует.",
     SESSION_EXPIRED: "Срок действия сеанса истёк. Войдите снова.",

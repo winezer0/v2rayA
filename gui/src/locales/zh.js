@@ -228,6 +228,9 @@ export default {
     username: "用户名",
     password: "密码",
     failed: "登录失败：{message}",
+    or: "或",
+    local: "在本机登录",
+    localFailed: "本机登录失败：{message}",
   },
   connection: {
     checkFailed: "连接状态检测失败：{message}",
@@ -830,6 +833,7 @@ export default {
     INVALID_KIND: "无效的导入类型：{kind}",
     BAD_REQUEST: "请求无效：应为 {field}。",
     WRONG_CREDENTIALS: "用户名或密码错误。",
+    LOCAL_AUTH_UNAVAILABLE: "当前请求不符合本机登录条件。",
     USERNAME_TAKEN: "用户名 {username} 已被使用。",
     ACCOUNT_EXISTS: "账号已存在。",
     SESSION_EXPIRED: "会话已过期，请重新登录。",

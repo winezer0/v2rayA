@@ -164,6 +164,7 @@ begin
     try
       EnvContent.Add('V2RAYA_V2RAY_ASSETSDIR=' + ExpandConstant('{app}\data'));
       EnvContent.Add('V2RAYA_LOG_FILE=%TEMP%\v2raya.log');
+      EnvContent.Add('V2RAYA_LOCAL_AUTH_BYPASS=false');
       EnvContent.SaveToFile(EnvFilePath);
     finally
       EnvContent.Free;

@@ -206,24 +206,6 @@ func ServeGUI(r gin.IRoutes) {
 		}
 	}
 
-	app := conf.GetEnvironmentConfig()
-
-	if app.Socket != "" {
-		log.Alert("v2rayA is listening at unix:%v", app.Socket)
-		return
-	}
-
-	ip, port, _ := net.SplitHostPort(app.Address)
-	addrs, err := net.InterfaceAddrs()
-	if net.ParseIP(ip).IsUnspecified() && err == nil {
-		for _, addr := range addrs {
-			if ipnet, ok := addr.(*net.IPNet); ok {
-				printRunningAt("http://" + net.JoinHostPort(ipnet.IP.String(), port))
-			}
-		}
-	} else {
-		printRunningAt("http://" + app.Address)
-	}
 }
 
 func nocache(c *gin.Context) {
@@ -255,6 +237,7 @@ func Run() error {
 	{
 		noAuth.GET("version", controller.GetVersion)
 		noAuth.POST("login", controller.PostLogin)
+		noAuth.POST("local-login", controller.PostLocalLogin)
 		noAuth.GET("account", controller.GetAccount)
 		noAuth.POST("account", controller.PostAccount)
 	}
@@ -338,6 +321,7 @@ func Run() error {
 			return fmt.Errorf("router: failed to listen on %v: %w", addr, err)
 		}
 	}
+	logListenerAddress(l)
 
 	srv := newHTTPServer(engine)
 	httpServerMu.Lock()
@@ -378,4 +362,25 @@ func Shutdown(ctx context.Context) error {
 
 func printRunningAt(address string) {
 	log.Alert("v2rayA is listening at %v", address)
+}
+
+func logListenerAddress(listener net.Listener) {
+	if listener.Addr().Network() == "unix" {
+		printRunningAt("unix:" + listener.Addr().String())
+		return
+	}
+	printRunningAt("http://" + listener.Addr().String())
+	tcpAddr, ok := listener.Addr().(*net.TCPAddr)
+	if !ok || !tcpAddr.IP.IsUnspecified() {
+		return
+	}
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return
+	}
+	for _, addr := range addrs {
+		if ipnet, ok := addr.(*net.IPNet); ok {
+			printRunningAt("http://" + net.JoinHostPort(ipnet.IP.String(), fmt.Sprint(tcpAddr.Port)))
+		}
+	}
 }

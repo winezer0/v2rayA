@@ -2,6 +2,12 @@
 
 Cada opção tem uma variável de ambiente de mesmo nome: `--log-level` é `V2RAYA_LOG_LEVEL`. A unidade de serviço do Linux define `V2RAYA_LOG_FILE` e lê `/etc/default/v2raya`; as demais mantêm seus padrões. A tabela abaixo é lida do serviço em execução e mostra os valores padrão declarados, não os valores em uso; quando o valor padrão está vazio, ele é calculado na inicialização.
 
+## Acesso local sem senha
+
+Esse recurso vem desativado. Ative `V2RAYA_LOCAL_AUTH_BYPASS=true` somente para uma instância local iniciada diretamente e vincule o serviço a `localhost`, `127.0.0.1` ou `::1` (por exemplo, `V2RAYA_ADDRESS=127.0.0.1:2017`). É necessário já ter criado uma conta de administrador. A opção não altera o endereço de escuta nem desativa a autenticação da API. Valores booleanos inválidos seguem a política de erro de configuração na inicialização.
+
+O botão de acesso local só aparece quando o backend confirma que a solicitação do navegador é da mesma origem e chegou diretamente pelo loopback. A sessão emitida continua autenticada e cada solicitação de API e WebSocket verifica novamente a origem local. Cabeçalhos de encaminhamento e proxies reversos não são compatíveis. Contêineres, systemd e serviços supervisionados detectados continuam exigindo senha; clientes remotos e da LAN também precisam usar o usuário e a senha de administrador.
+
 ## Hooks
 
 `--transparent-hook` indica um executável que é executado antes e depois da configuração e da remoção do proxy transparente, com `--transparent-type=<redirect|tproxy|tun|system_proxy>`, `--stage=<pre-start|post-start|pre-stop|post-stop>` e `--v2raya-confdir=<directory>` como argumentos. `--core-hook` é executado antes e depois de o núcleo iniciar e parar, com `--stage` e `--v2raya-confdir`. Os scripts de rota para `tun` com **Rota automática** desativada ficam em uma configuração separada, **Configurar script de rota**.

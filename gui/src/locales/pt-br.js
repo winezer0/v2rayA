@@ -237,6 +237,9 @@ export default {
     username: "Nome de usuário",
     password: "Senha",
     failed: "Falha ao entrar: {message}",
+    or: "ou",
+    local: "Entrar neste dispositivo",
+    localFailed: "Falha no acesso local: {message}",
   },
   connection: {
     checkFailed: "Falha ao verificar a conexão: {message}",
@@ -869,6 +872,8 @@ export default {
     INVALID_KIND: "Tipo de importação inválido: {kind}",
     BAD_REQUEST: "Solicitação inválida: esperava-se {field}.",
     WRONG_CREDENTIALS: "Nome de usuário ou senha incorretos.",
+    LOCAL_AUTH_UNAVAILABLE:
+      "O acesso local não está disponível para esta solicitação.",
     USERNAME_TAKEN: "O nome de usuário {username} já está em uso.",
     ACCOUNT_EXISTS: "Já existe uma conta.",
     SESSION_EXPIRED: "Sua sessão expirou. Entre novamente.",

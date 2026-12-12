@@ -1,20 +1,26 @@
 package controller
 
 import (
+	"errors"
 	"net/http"
 	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/v2rayA/v2rayA/common"
+	"github.com/v2rayA/v2rayA/conf"
 	"github.com/v2rayA/v2rayA/db/configure"
+	"github.com/v2rayA/v2rayA/pkg/server/jwt"
 	"github.com/v2rayA/v2rayA/server/service"
 )
 
 /*检查是否存在账户*/
 func GetAccount(ctx *gin.Context) {
+	hasAccounts := configure.HasAnyAccounts()
+	localAuthAvailable := hasAccounts && conf.GetEnvironmentConfig().LocalAuthBypass && jwt.IsLocalBrowserRequest(ctx.Request, false)
 	common.ResponseSuccess(ctx, gin.H{
-		"hasAnyAccounts": configure.HasAnyAccounts(),
+		"hasAnyAccounts":     hasAccounts,
+		"localAuthAvailable": localAuthAvailable,
 	})
 }
 
@@ -55,6 +61,24 @@ func PostLogin(ctx *gin.Context) {
 	common.ResponseSuccess(ctx, gin.H{
 		"token": jwt,
 	})
+}
+
+func PostLocalLogin(ctx *gin.Context) {
+	loginSessions <- nil
+	defer func() {
+		time.Sleep(500 * time.Millisecond)
+		<-loginSessions
+	}()
+	if !configure.HasAnyAccounts() || !conf.GetEnvironmentConfig().LocalAuthBypass || !jwt.IsLocalBrowserRequest(ctx.Request, true) {
+		common.Response(ctx, common.UNAUTHORIZED, common.Coded("LOCAL_AUTH_UNAVAILABLE", errors.New("local login is not available for this request"), nil))
+		return
+	}
+	token, err := jwt.MakeLocalSessionJWT()
+	if err != nil {
+		common.ResponseError(ctx, logError(err))
+		return
+	}
+	common.ResponseSuccess(ctx, gin.H{"token": token})
 }
 
 /*注册*/

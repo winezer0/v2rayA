@@ -149,11 +149,11 @@ async function askForLogin() {
   const session = currentSession();
   for (let attempt = 0; ; attempt++) {
     try {
-      const { hasAnyAccounts } = await getAccount();
+      const { hasAnyAccounts, localAuthAvailable } = await getAccount();
       if (session !== currentSession()) return;
       openDialog(
         LoginDialog,
-        { first: !hasAnyAccounts },
+        { first: !hasAnyAccounts, localAuthAvailable },
         { persistent: true, width: 420 },
       );
       return;

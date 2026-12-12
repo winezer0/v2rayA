@@ -2,7 +2,6 @@ package controller
 
 import (
 	"net/http"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
@@ -21,18 +20,7 @@ var upgrader = websocket.Upgrader{
 }
 
 func WsMessage(ctx *gin.Context) {
-	// Validate token from query parameter or Authorization header
-	token := ctx.Query("token")
-	if token == "" {
-		token = ctx.Query("Authorization")
-	}
-	if token == "" {
-		token = ctx.GetHeader("Authorization")
-		if strings.HasPrefix(token, "Bearer ") {
-			token = token[7:]
-		}
-	}
-	if token == "" || !jwt.ValidateToken(token) {
+	if !jwt.IsAuthenticated(ctx) || (jwt.IsLocalSession(ctx) && !jwt.IsLocalBrowserRequest(ctx.Request, true)) {
 		common.Response(ctx, common.UNAUTHORIZED, "unauthorized")
 		return
 	}

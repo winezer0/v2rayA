@@ -233,6 +233,9 @@ export default {
     username: "نام کاربری",
     password: "گذرواژه",
     failed: "ورود ناموفق بود: {message}",
+    or: "یا",
+    local: "ورود در این دستگاه",
+    localFailed: "ورود محلی ناموفق بود: {message}",
   },
   connection: {
     checkFailed: "بررسی اتصال ناموفق بود: {message}",
@@ -851,6 +854,7 @@ export default {
     INVALID_KIND: "نوع وارد کردن نامعتبر است: {kind}",
     BAD_REQUEST: "درخواست نامعتبر است؛ مقدار مورد انتظار: {field}.",
     WRONG_CREDENTIALS: "نام کاربری یا گذرواژه نادرست است.",
+    LOCAL_AUTH_UNAVAILABLE: "این درخواست شرایط ورود محلی را ندارد.",
     USERNAME_TAKEN: "نام کاربری {username} از قبل استفاده شده است.",
     ACCOUNT_EXISTS: "حساب کاربری از قبل وجود دارد.",
     SESSION_EXPIRED: "نشست شما منقضی شده است. دوباره وارد شوید.",

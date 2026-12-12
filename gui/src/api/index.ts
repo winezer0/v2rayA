@@ -24,11 +24,16 @@ import type {
 
 // ---- account and session ----------------------------------------------
 export const getAccount = () =>
-  call<{ hasAnyAccounts: boolean }>({ url: "account", method: "get" });
+  call<{ hasAnyAccounts: boolean; localAuthAvailable: boolean }>({
+    url: "account",
+    method: "get",
+  });
 export const postAccount = (body: { username: string; password: string }) =>
   call<{ token: string }>({ url: "account", method: "post", data: body });
 export const postLogin = (body: { username: string; password: string }) =>
   call<{ token: string }>({ url: "login", method: "post", data: body });
+export const postLocalLogin = () =>
+  call<{ token: string }>({ url: "local-login", method: "post" });
 export const getVersion = () =>
   call<VersionResponse>({ url: "version", method: "get" });
 export const getParams = () =>
