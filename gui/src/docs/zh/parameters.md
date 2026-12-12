@@ -4,9 +4,21 @@
 
 ## 本机免密登录
 
-此功能默认关闭。仅在直接运行的本机实例上启用：设置 `V2RAYA_LOCAL_AUTH_BYPASS=true`，并将监听地址绑定到 `localhost`、`127.0.0.1` 或 `::1`（例如 `V2RAYA_ADDRESS=127.0.0.1:2017`）。必须先创建管理账号。本设置不会修改监听地址，也不会关闭 API 认证。无效布尔值按现有启动配置错误策略处理。
+此功能默认关闭。通过 `--local-auth-bypass` 或 `V2RAYA_LOCAL_AUTH_BYPASS=true` 显式开启。开启后，无论原 TCP 监听地址如何配置，服务都会绑定到 `127.0.0.1`；同时配置 Unix socket 会导致启动失败。必须先创建管理账号，且浏览器请求同源、TCP 对端为 `127.0.0.1`，登录页才会显示本机登录入口。`Host` 和转发头不能单独证明请求来自本机。无效布尔值按现有启动配置错误策略处理。
 
-只有后端确认浏览器请求同源且 TCP 连接直接来自回环地址时，登录页才显示本机登录入口。签发的会话仍需认证，并且每次 API 和 WebSocket 请求都会重新校验回环来源与同源关系。不支持转发头或反向代理。容器、systemd 和可识别的受监督服务仍要求管理密钥；远程和局域网客户端仍使用管理账号与密码登录。
+本机登录只是在登录时免去输入管理员密码，签发的仍是标准 JWT 会话。受保护的 API 和 WebSocket 仍需有效会话。如果同时启用了下方的 HTTP Basic，网页、API、本机登录和 WebSocket 请求仍都必须通过 Basic 认证。
+
+## HTTP Basic 认证
+
+此功能默认关闭。使用 `--basic-auth-enable=true` 或 `V2RAYA_BASIC_AUTH_ENABLE=true` 开启，并通过 `--basic-auth-username` / `V2RAYA_BASIC_AUTH_USERNAME` 和 `--basic-auth-password` / `V2RAYA_BASIC_AUTH_PASSWORD` 设置用户名和密码。开启后两项都必须提供，用户名不能包含 `:`；配置无效时服务拒绝启动。命令行和环境变量同时设置时，优先级遵循程序现有配置规则。
+
+启用后，网页和除 OPTIONS 外的所有请求都需要 HTTP Basic 认证，包括 API、本机登录和 WebSocket 请求。浏览器可能显示 Basic 认证提示框。应用的 JWT 会话通过 `X-Session-Token` 发送；`Authorization` 专用于 HTTP Basic。Basic 认证会对凭据进行 Base64 编码，但不会加密；通过不可信网络访问时请使用 HTTPS。
+
+关闭 HTTP Basic 时，服务器仍会提供前端静态文件以显示登录页；受保护的应用界面和 API 数据仍要求有效会话。
+
+### API 客户端迁移
+
+应用的 JWT 会话令牌必须放在 `X-Session-Token` 请求头中。旧客户端若将 JWT 放在 `Authorization` 请求头或 `Authorization` 查询参数中，需要改用新请求头；旧方式不再接受。启用 Basic 后，`Authorization` 用于 Basic 凭据，JWT 仍单独放在 `X-Session-Token`。
 
 ## 钩子
 

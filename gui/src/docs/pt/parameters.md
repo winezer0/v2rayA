@@ -4,9 +4,21 @@ Cada opção tem uma variável de ambiente de mesmo nome: `--log-level` é `V2RA
 
 ## Acesso local sem senha
 
-Esse recurso vem desativado. Ative `V2RAYA_LOCAL_AUTH_BYPASS=true` somente para uma instância local iniciada diretamente e vincule o serviço a `localhost`, `127.0.0.1` ou `::1` (por exemplo, `V2RAYA_ADDRESS=127.0.0.1:2017`). É necessário já ter criado uma conta de administrador. A opção não altera o endereço de escuta nem desativa a autenticação da API. Valores booleanos inválidos seguem a política de erro de configuração na inicialização.
+Esse recurso vem desativado. Ative-o explicitamente com `--local-auth-bypass` ou `V2RAYA_LOCAL_AUTH_BYPASS=true`. Quando ativado, o serviço passa a escutar em `127.0.0.1`, independentemente do endereço TCP configurado; configurar um socket Unix ao mesmo tempo impede a inicialização. O botão de acesso local só aparece depois da criação de uma conta de administrador e quando a solicitação do navegador é da mesma origem e o par TCP é `127.0.0.1`. Os cabeçalhos `Host` e de encaminhamento não comprovam a origem da conexão. Valores booleanos inválidos seguem a política normal de erro de configuração na inicialização.
 
-O botão de acesso local só aparece quando o backend confirma que a solicitação do navegador é da mesma origem e chegou diretamente pelo loopback. A sessão emitida continua autenticada e cada solicitação de API e WebSocket verifica novamente a origem local. Cabeçalhos de encaminhamento e proxies reversos não são compatíveis. Contêineres, systemd e serviços supervisionados detectados continuam exigindo senha; clientes remotos e da LAN também precisam usar o usuário e a senha de administrador.
+O acesso local apenas dispensa a digitação da senha de administrador durante o login e emite uma sessão JWT padrão. APIs protegidas e conexões WebSocket continuam exigindo uma sessão válida. Se a autenticação HTTP Basic abaixo estiver ativada, ela também será exigida para a interface web, APIs, acesso local e WebSocket.
+
+## Autenticação HTTP Basic
+
+Ela vem desativada. Ative com `--basic-auth-enable=true` ou `V2RAYA_BASIC_AUTH_ENABLE=true` e configure usuário e senha com `--basic-auth-username` / `V2RAYA_BASIC_AUTH_USERNAME` e `--basic-auth-password` / `V2RAYA_BASIC_AUTH_PASSWORD`. Os dois valores são obrigatórios quando ativada, e o usuário não pode conter `:`. Uma configuração inválida impede a inicialização. Quando opções de linha de comando e variáveis de ambiente são usadas juntas, vale a prioridade já definida pelo programa.
+
+Quando ativada, HTTP Basic é exigido para a interface web e todas as solicitações, exceto OPTIONS, incluindo APIs, acesso local e WebSocket. O navegador pode exibir a janela de autenticação Basic. A sessão JWT do aplicativo é enviada no cabeçalho `X-Session-Token`; `Authorization` fica reservado ao HTTP Basic. Basic codifica as credenciais em Base64, mas não as criptografa; use HTTPS em redes não confiáveis.
+
+Com o HTTP Basic desativado, os arquivos estáticos da interface ainda são servidos para que a tela de login possa ser carregada. As telas protegidas do aplicativo e os dados da API continuam exigindo uma sessão válida.
+
+### Migração de clientes da API
+
+Envie a sessão JWT do aplicativo em `X-Session-Token`. Clientes antigos que enviavam o JWT no cabeçalho `Authorization` ou no parâmetro de consulta `Authorization` precisam ser atualizados; esses formatos não são mais aceitos. Se o Basic estiver ativado, envie as credenciais Basic em `Authorization` e o JWT separadamente em `X-Session-Token`.
 
 ## Hooks
 
