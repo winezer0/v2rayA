@@ -4,7 +4,7 @@ An inbound is a port on which the core accepts connections from applications or 
 
 ## Built-in inbounds
 
-**Settings → Ports** sets them; 0 closes a proxy inbound and lets the API port be chosen at random.
+**Settings → Proxy → Local Mixed Inbound** sets them; 0 closes a proxy inbound and lets the API port be chosen at random.
 
 | Inbound           | Default | Routing                                                            |
 | ----------------- | ------- | ------------------------------------------------------------------ |
@@ -18,7 +18,7 @@ Built-in proxy inbounds listen on `127.0.0.1`. **Port Sharing** (Settings → Pr
 
 ## Custom inbounds
 
-**Settings → Custom Inbound Ports** adds SOCKS, HTTP, Shadowsocks and VMess inbounds with their own port and routing: either a fixed proxy group, or RoutingA rules written for that inbound, with the chosen group as the fallback (`default:` is ignored there). Each inbound independently controls LAN listening. Access to other private-network destinations is allowed by default and follows the selected outbound. Access to this device's loopback and network addresses is blocked by default; enable **Allow access to this device** for an inbound to reach its local services. Use this only for trusted clients because those services can include the v2rayA interface. SOCKS and HTTP can use optional username/password authentication. Shadowsocks has its own encryption method, password and UDP toggle; VMess gets a unique client ID automatically. Share creates the matching `ss://` or `vmess://` link and QR code for the address you enter. Two custom inbounds can therefore send traffic to two different groups, and an inbound whose rules end in `network(tcp, udp) -> direct` bypasses the proxy for every application pointed at it.
+**Settings → Proxy → Additional Custom Inbounds** adds SOCKS, HTTP, Shadowsocks and VMess inbounds with their own port and routing: either a fixed proxy group, or RoutingA rules written for that inbound, with the chosen group as the fallback (`default:` is ignored there). Each inbound independently controls LAN listening. Access to other private-network destinations is allowed by default and follows the selected outbound. Access to this device's loopback and network addresses is blocked by default; enable **Allow access to this device** for an inbound to reach its local services. Use this only for trusted clients because those services can include the v2rayA interface. SOCKS and HTTP require both a username and password. Shadowsocks has its own encryption method, password and UDP toggle; VMess gets a unique client ID automatically. Share creates the matching `ss://` or `vmess://` link and QR code for the address you enter. Two custom inbounds can therefore send traffic to two different groups, and an inbound whose rules end in `network(tcp, udp) -> direct` bypasses the proxy for every application pointed at it.
 
 The tag is the inbound's name in the core configuration and in `inboundTag(...)` conditions.
 

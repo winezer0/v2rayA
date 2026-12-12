@@ -110,6 +110,25 @@ async function toggle(label: string, value: boolean) {
 }
 
 describe("settings list", () => {
+  test("groups built-in inbound port settings with proxy settings", async () => {
+    await mountPage();
+    const sections = wrapper.findAll(".v-list");
+    const section = (title: string) =>
+      sections.find((list) =>
+        list.find(".v-list-subheader").text().includes(title),
+      );
+    const proxy = section("Proxy");
+    const more = section("More");
+
+    const settingTitles = (list: typeof proxy) =>
+      list?.findAll(".v-list-item-title").map((row) => row.text());
+
+    expect(settingTitles(proxy)).toContain("Local Mixed Inbound");
+    expect(settingTitles(proxy)).toContain("Additional Custom Inbounds");
+    expect(settingTitles(more)).not.toContain("Local Mixed Inbound");
+    expect(settingTitles(more)).not.toContain("Additional Custom Inbounds");
+  });
+
   test("edits settings through the list and preserves the save request contract", async () => {
     await mountPage();
     await choose("Log Level", "Debug");

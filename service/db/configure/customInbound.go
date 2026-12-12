@@ -73,7 +73,7 @@ type CustomInbound struct {
 	Outbound             string `json:"outbound"`                       // bound outbound group name
 	OutboundType         string `json:"outboundType"`                   // "direct" or "routingA"
 	RoutingARules        string `json:"routingARules"`                  // RoutingA rules text (when outboundType="routingA")
-	// SOCKS/HTTP credentials are optional; Shadowsocks uses Password as its
+	// SOCKS/HTTP require both credentials; Shadowsocks uses Password as its
 	// cipher credential and does not use Username.
 	Username string `json:"username"`
 	Password string `json:"password"`

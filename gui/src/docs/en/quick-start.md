@@ -47,7 +47,7 @@ Once the core runs, applications reach it through the local inbounds:
 | HTTP            | `127.0.0.1:20171` | everything through `proxy`                          |
 | HTTP with rules | `127.0.0.1:20172` | the **Traffic Splitting Mode of Rule Port** setting |
 
-The ports are changed under **Settings → Ports**; 0 closes an inbound. To cover applications without configuring each, turn on the transparent proxy.
+The ports are changed under **Settings → Proxy → Local Mixed Inbound**; 0 closes an inbound. To cover applications without configuring each, turn on the transparent proxy.
 
 ## Routing
 

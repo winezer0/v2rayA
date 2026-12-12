@@ -6,6 +6,7 @@ import {
   mdiDeleteOutline,
   mdiEye,
   mdiEyeOff,
+  mdiHelpCircleOutline,
   mdiLockOutline,
   mdiShareVariant,
 } from "@mdi/js";
@@ -45,6 +46,9 @@ const busy = computed(
 const form = ref(emptyForm());
 const isShadowsocks = computed(() => form.value.protocol === "shadowsocks");
 const isVMess = computed(() => form.value.protocol === "vmess");
+const usesUsernamePassword = computed(
+  () => form.value.protocol === "socks" || form.value.protocol === "http",
+);
 const ssPasswordError = computed(() =>
   isShadowsocks.value
     ? shadowsocksPasswordError(form.value.method, form.value.password)
@@ -118,6 +122,17 @@ async function add(event: Event) {
     notify.warning(t("customInbound.outboundRequired"));
     return;
   }
+  if (
+    usesUsernamePassword.value &&
+    (!form.value.username.trim() || !form.value.password.trim())
+  ) {
+    const missingField = form.value.username.trim() ? "password" : "username";
+    (event.target as HTMLFormElement)
+      .querySelector<HTMLInputElement>(`input[name="${missingField}"]`)
+      ?.focus();
+    notify.warning(t("customInbound.credentialsRequired"));
+    return;
+  }
   if (ssPasswordError.value) {
     (event.target as HTMLFormElement)
       .querySelector<HTMLInputElement>('input[name="password"]')
@@ -164,7 +179,21 @@ async function add(event: Event) {
   }
 }
 
+function generateBase64UrlCredential(byteLength: number): string {
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(byteLength));
+  return globalThis
+    .btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/g, "");
+}
+
 function generatePassword() {
+  if (usesUsernamePassword.value) {
+    form.value.username = generateBase64UrlCredential(16);
+    form.value.password = generateBase64UrlCredential(24);
+    return;
+  }
   try {
     form.value.password = generateShadowsocksPassword(form.value.method);
   } catch {
@@ -392,7 +421,7 @@ async function remove(tag: string) {
             v-model="form.username"
             name="username"
             :label="t('customInbound.username')"
-            :placeholder="t('customInbound.authOptional')"
+            :required="usesUsernamePassword"
             :disabled="busy"
             autocomplete="off"
             dir="ltr"
@@ -410,18 +439,16 @@ async function remove(tag: string) {
               )
             "
             :placeholder="
-              t(
-                isShadowsocks
-                  ? 'customInbound.ssPasswordPlaceholder'
-                  : 'customInbound.authOptional',
-              )
+              isShadowsocks
+                ? t('customInbound.ssPasswordPlaceholder')
+                : undefined
             "
             :type="showPassword ? 'text' : 'password'"
             :append-inner-icon="showPassword ? mdiEyeOff : mdiEye"
             :disabled="busy"
             autocomplete="off"
             dir="ltr"
-            :required="isShadowsocks"
+            :required="isShadowsocks || usesUsernamePassword"
             :hint="
               isShadowsocks ? t('customInbound.ssPasswordHint') : undefined
             "
@@ -432,13 +459,9 @@ async function remove(tag: string) {
             @click:append-inner="showPassword = !showPassword"
           />
         </v-col>
-        <v-col
-          v-if="isShadowsocks"
-          cols="12"
-          sm="6"
-          class="d-flex align-center"
-        >
+        <v-col v-if="!isVMess" cols="12" sm="6" class="d-flex align-center">
           <v-btn
+            type="button"
             :prepend-icon="mdiAutorenew"
             variant="tonal"
             size="small"
@@ -465,14 +488,32 @@ async function remove(tag: string) {
           />
         </v-col>
         <v-col cols="12" sm="6">
-          <v-checkbox
-            v-model="form.allowLocalHostAccess"
-            :label="t('customInbound.allowLocalHostAccess')"
-            :hint="t('customInbound.allowLocalHostAccessHint')"
-            :disabled="busy"
-            persistent-hint
-            hide-details="auto"
-          />
+          <div class="d-flex align-center">
+            <v-checkbox
+              v-model="form.allowLocalHostAccess"
+              :label="t('customInbound.allowLocalHostAccess')"
+              :disabled="busy"
+              class="flex-grow-1"
+              hide-details
+            />
+            <v-tooltip
+              :text="t('customInbound.allowLocalHostAccessHint')"
+              max-width="360"
+              open-on-click
+            >
+              <template #activator="{ props: tip }">
+                <v-btn
+                  v-bind="tip"
+                  type="button"
+                  :icon="mdiHelpCircleOutline"
+                  variant="text"
+                  size="48"
+                  color="on-surface-variant"
+                  :aria-label="`${t('operations.helpManual')}: ${t('customInbound.allowLocalHostAccess')}`"
+                />
+              </template>
+            </v-tooltip>
+          </div>
         </v-col>
       </v-row>
       <v-alert

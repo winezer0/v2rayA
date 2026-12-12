@@ -1,19 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { mdiPlus } from "@mdi/js";
 import { getPorts, putPorts } from "@/api";
 import { errorText } from "@/api/errors";
-import { useDialog, useNotify } from "@/composables";
+import { useNotify } from "@/composables";
 import DocsLink from "@/components/DocsLink.vue";
 import { useAppStore } from "@/stores/app";
-import CustomInboundDialog from "./CustomInbound.vue";
 
 defineOptions({ name: "PortsDialog" });
 const emit = defineEmits<{ close: [saved?: boolean] }>();
 const { t } = useI18n();
 const store = useAppStore();
-const { open } = useDialog();
 const notify = useNotify();
 const ports = reactive({
   socks5: "20170",
@@ -163,14 +160,6 @@ async function save(event: Event) {
       </v-expand-transition>
     </v-card-text>
     <v-card-actions class="px-6 pb-4 flex-wrap ga-2">
-      <v-btn
-        variant="tonal"
-        :prepend-icon="mdiPlus"
-        :disabled="saving"
-        @click="open(CustomInboundDialog, {}, { width: 720 })"
-      >
-        {{ t("customInbound.title") }}
-      </v-btn>
       <v-spacer />
       <v-btn variant="text" :disabled="saving" @click="emit('close')">
         {{ t("operations.cancel") }}

@@ -141,11 +141,11 @@ func PostCustomInbound(ctx *gin.Context) {
 			}))
 			return
 		}
-		// Proxy authentication is optional for SOCKS and HTTP, but half of it
-		// is a configuration mistake that would silently leave the port open.
-		if (ci.Username == "") != (ci.Password == "") {
-			common.ResponseError(ctx, common.Coded("CUSTOM_INBOUND_INVALID", logError(fmt.Errorf("inbound %q needs both a username and a password, or neither", ci.Tag)), map[string]interface{}{
-				"field": "username",
+		// SOCKS and HTTP custom inbounds must not be exposed without credentials.
+		if strings.TrimSpace(ci.Username) == "" || strings.TrimSpace(ci.Password) == "" {
+			common.ResponseError(ctx, common.Coded("CUSTOM_INBOUND_INVALID", logError(fmt.Errorf("inbound %q needs both a username and a password", ci.Tag)), map[string]interface{}{
+				"field": "credentials",
+				"value": "username and password are required",
 			}))
 			return
 		}

@@ -4,7 +4,7 @@ Uma entrada é uma porta na qual o núcleo aceita conexões de aplicativos ou de
 
 ## Entradas integradas
 
-**Configurações → Portas** define essas entradas; 0 fecha uma entrada de proxy e permite que a porta da API seja escolhida aleatoriamente.
+**Configurações → Proxy → Entrada mista local** define essas entradas; 0 fecha uma entrada de proxy e permite que a porta da API seja escolhida aleatoriamente.
 
 | Entrada           | Padrão     | Roteamento                                                                               |
 | ----------------- | ---------- | ---------------------------------------------------------------------------------------- |
@@ -18,7 +18,7 @@ As entradas de proxy integradas escutam em `127.0.0.1`. **Compartilhamento de po
 
 ## Entradas personalizadas
 
-**Configurações → Portas de entrada personalizadas** adiciona entradas SOCKS, HTTP, Shadowsocks e VMess com porta e roteamento próprios: um grupo de proxy fixo ou regras RoutingA para aquela entrada, com o grupo escolhido como destino quando nenhuma regra corresponder (`default:` é ignorado). O acesso a outros destinos de rede privada é permitido por padrão e segue a saída escolhida. O acesso ao loopback e aos endereços de rede deste dispositivo é bloqueado por padrão; ative **Permitir acesso a este dispositivo** na entrada para alcançar serviços locais. Isso pode expor a interface do v2rayA; habilite apenas para clientes confiáveis. SOCKS e HTTP aceitam autenticação opcional com usuário e senha. Shadowsocks tem método de criptografia, senha e UDP próprios; VMess recebe um ID de cliente único. Compartilhar cria um link `ss://` ou `vmess://` e um código QR. Duas entradas podem enviar tráfego para grupos diferentes, e uma entrada cujas regras terminam em `network(tcp, udp) -> direct` não usa o proxy para os aplicativos configurados para usá-la.
+**Configurações → Proxy → Entradas personalizadas adicionais** adiciona entradas SOCKS, HTTP, Shadowsocks e VMess com porta e roteamento próprios: um grupo de proxy fixo ou regras RoutingA para aquela entrada, com o grupo escolhido como destino quando nenhuma regra corresponder (`default:` é ignorado). O acesso a outros destinos de rede privada é permitido por padrão e segue a saída escolhida. O acesso ao loopback e aos endereços de rede deste dispositivo é bloqueado por padrão; ative **Permitir acesso a este dispositivo** na entrada para alcançar serviços locais. Isso pode expor a interface do v2rayA; habilite apenas para clientes confiáveis. As entradas SOCKS e HTTP exigem usuário e senha. Shadowsocks tem método de criptografia, senha e UDP próprios; VMess recebe um ID de cliente único. Compartilhar cria um link `ss://` ou `vmess://` e um código QR. Duas entradas podem enviar tráfego para grupos diferentes, e uma entrada cujas regras terminam em `network(tcp, udp) -> direct` não usa o proxy para os aplicativos configurados para usá-la.
 
 A tag é o nome da entrada na configuração do núcleo e nas condições `inboundTag(...)`.
 

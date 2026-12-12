@@ -1,7 +1,5 @@
 import { computed, onMounted, onScopeDispose, ref, shallowRef } from "vue";
 import { useI18n } from "vue-i18n";
-import dayjs from "dayjs";
-import "@/plugins/dayjs";
 import {
   deleteV2ray,
   getNodeLatency,
@@ -9,33 +7,13 @@ import {
   postV2ray,
   putOutboundConnections,
   putOutboundSelection,
-  putSubscription,
 } from "@/api";
 import { watchConnected } from "@/api/connect";
 import { errorText } from "@/api/errors";
-import type {
-  TouchSubscription,
-  Touch,
-  TouchResponse,
-  TouchServer,
-  Which,
-} from "@/api/types";
-import {
-  openLoading,
-  useConfirm,
-  useDialog,
-  useNotify,
-  useSubscriptionBypass,
-} from "@/composables";
+import type { Touch, TouchResponse, TouchServer, Which } from "@/api/types";
+import { openLoading, useDialog, useNotify } from "@/composables";
 import { useAppStore } from "@/stores/app";
 import { locate, runningOf, sameWhich } from "@/views/nodes/model";
-import { parseQuota } from "@/lib/quota";
-import { useSettings, type SettingForm } from "@/views/settings/model";
-import type { SubscriptionAction } from "@/views/proxies/model";
-import {
-  subscriptionName,
-  useSubscriptions,
-} from "@/views/subscriptions/model";
 
 export interface DashboardMember {
   key: string;
@@ -60,21 +38,15 @@ export function useDashboard() {
   const probes = new AbortController();
   onScopeDispose(() => probes.abort());
   const store = useAppStore();
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const notify = useNotify();
-  const subscriptionBypass = useSubscriptionBypass();
-  const settings = useSettings();
   const touch = shallowRef<Touch>();
   const loading = ref(true);
   const busy = ref(false);
   const error = ref("");
-  const quickLoading = ref(true);
-  const quickSaving = ref(false);
   const selecting = ref(false);
   const testing = ref<string>();
   const measured = ref(new Map<string, string>());
-  const updating = ref<number>();
-  const updatingAll = ref(false);
   const members = computed<DashboardMember[]>(() =>
     store.connectedServer
       .filter((which) => (which.outbound ?? "proxy") === store.outboundName)
@@ -127,43 +99,6 @@ export function useDashboard() {
     }
     return best ?? (members.value.length === 1 ? members.value[0] : undefined);
   });
-  const subscriptions = computed(() =>
-    (touch.value?.subscriptions ?? []).map((subscription) => {
-      const quota = parseQuota(subscription.info);
-      const date = dayjs(subscription.status);
-      const dateLocale =
-        locale.value === "zh"
-          ? "zh-cn"
-          : locale.value === "fa-ir"
-            ? "fa"
-            : locale.value;
-      return {
-        ...subscription,
-        name: subscriptionName(subscription),
-        usage: quota,
-        summary: quota
-          ? [
-              quota.used && quota.total
-                ? t("dashboard.usage", { used: quota.used, total: quota.total })
-                : quota.used
-                  ? t("dashboard.usedOnly", { used: quota.used })
-                  : quota.total
-                    ? t("dashboard.totalOnly", { total: quota.total })
-                    : "",
-              quota.expires
-                ? t("dashboard.expires", { date: quota.expires })
-                : "",
-            ]
-              .filter((part) => part)
-              .join("  ")
-          : subscription.info,
-        updatedAt:
-          subscription.status && date.isValid()
-            ? date.locale(dateLocale).fromNow()
-            : subscription.status || "—",
-      };
-    }),
-  );
   const stateLabel = computed(() =>
     t(
       {
@@ -177,13 +112,6 @@ export function useDashboard() {
   const canToggle = computed(
     () => !loading.value && !busy.value && store.running !== "checking",
   );
-  const quickDisabled = computed(
-    () => quickLoading.value || !settings.ready.value || quickSaving.value,
-  );
-  const subscriptionsBusy = computed(
-    () => updatingAll.value || updating.value !== undefined,
-  );
-
   function apply(response: TouchResponse) {
     touch.value = response.touch;
     store.connectedServer = response.touch.connectedServer ?? [];
@@ -198,29 +126,7 @@ export function useDashboard() {
     error.value = errorText(err);
   }
 
-  async function loadQuick() {
-    quickLoading.value = true;
-    settings.ready.value = false;
-    try {
-      await settings.load();
-    } catch (err) {
-      report(err);
-    } finally {
-      quickLoading.value = false;
-    }
-  }
-
   const { open: openDialog } = useDialog();
-  /** importNodes opens the import dialog; a subscription or link added there shows at once. */
-  async function importNodes(kind: "server" | "subscription" = "server") {
-    const { default: ImportDialog } = await import("@/dialogs/Import.vue");
-    const imported = await openDialog<boolean>(
-      ImportDialog,
-      { kind },
-      { width: 480 },
-    ).result;
-    if (imported) await getTouch().then(apply).catch(report);
-  }
   /** editGroup lets the user pick the group's members from every node; Save replaces the list. */
   async function editGroup() {
     if (!touch.value) return;
@@ -249,48 +155,17 @@ export function useDashboard() {
       overlay.close();
     }
   }
-  /** editRoutingA opens the RoutingA editor. */
-  async function editRoutingA() {
-    const { default: RoutingADialog } =
-      await import("@/dialogs/settings/RoutingA.vue");
-    openDialog(RoutingADialog, {}, { width: 960 });
-  }
-  /** editPorts opens the address dialog. */
-  async function editPorts() {
-    const { default: PortsDialog } =
-      await import("@/dialogs/settings/Ports.vue");
-    openDialog(PortsDialog, {}, { width: 520 });
-  }
-
   /** sync reloads the touch; the shell calls it when the socket reopens. */
   async function sync() {
     await getTouch().then(apply).catch(report);
   }
 
   onMounted(async () => {
-    await Promise.all([sync(), loadQuick()]);
+    await sync();
     loading.value = false;
     // the members' latency once on arrival, so the tile reads at a glance
     void testMembers();
   });
-
-  async function setQuick<K extends keyof SettingForm>(
-    key: K,
-    value: SettingForm[K],
-  ) {
-    if (quickDisabled.value) return;
-    settings.form[key] = value;
-    quickSaving.value = true;
-    try {
-      await settings.save();
-      notify.success(t("setting.saved"));
-    } catch (err) {
-      notify.warning(t("setting.saveFailed", { message: errorText(err) }));
-      await loadQuick();
-    } finally {
-      quickSaving.value = false;
-    }
-  }
 
   async function selectNode(
     which: Which | null,
@@ -345,98 +220,6 @@ export function useDashboard() {
     }
   }
 
-  async function refreshSubscription(id: number, bypassProxy = false) {
-    updating.value = id;
-    try {
-      apply(await putSubscription({ _type: "subscription", id }, bypassProxy));
-      measured.value.clear();
-    } catch (err) {
-      notify.warning(errorText(err));
-    } finally {
-      updating.value = undefined;
-    }
-  }
-
-  const confirm = useConfirm();
-  const subscriptionsModel = useSubscriptions();
-  /** subscriptionAction handles the card's menu: update here, the rest through the shared model. */
-  async function subscriptionAction(
-    subscription: TouchSubscription,
-    action: SubscriptionAction,
-  ) {
-    if (action === "update") return updateSubscription(subscription.id);
-    try {
-      if (action === "share") {
-        const link = await subscriptionsModel.sharingLink(subscription);
-        const { default: SharingDialog } =
-          await import("@/dialogs/Sharing.vue");
-        openDialog(
-          SharingDialog,
-          {
-            title: t("sharing.subscriptionTitle"),
-            link,
-            name: subscriptionName(subscription),
-            type: subscription._type,
-          },
-          { width: 420 },
-        );
-        return;
-      }
-      if (action === "edit") {
-        const { default: SubscriptionDialog } =
-          await import("@/dialogs/Subscription.vue");
-        const saved = await openDialog<boolean>(
-          SubscriptionDialog,
-          { subscription },
-          { width: 480 },
-        ).result;
-        if (!saved) return;
-      }
-      if (action === "delete") {
-        const ok = await confirm({
-          title: t("delete.title"),
-          message: t("delete.message", 1),
-          confirmText: t("operations.delete"),
-          destructive: true,
-        });
-        if (!ok) return;
-        await subscriptionsModel.remove(subscription);
-      }
-      apply(await getTouch());
-    } catch (err) {
-      notify.warning(errorText(err));
-    }
-  }
-
-  async function updateSubscription(id: number) {
-    if (subscriptionsBusy.value) return;
-    updating.value = id;
-    try {
-      const bypassProxy = await subscriptionBypass();
-      if (bypassProxy === null) return;
-      await refreshSubscription(id, bypassProxy);
-    } catch (err) {
-      notify.warning(errorText(err));
-    } finally {
-      updating.value = undefined;
-    }
-  }
-
-  async function updateAll() {
-    if (subscriptionsBusy.value) return;
-    updatingAll.value = true;
-    try {
-      const bypassProxy = await subscriptionBypass(true);
-      if (bypassProxy === null) return;
-      for (const { id } of subscriptions.value)
-        await refreshSubscription(id, bypassProxy);
-    } catch (err) {
-      notify.warning(errorText(err));
-    } finally {
-      updatingAll.value = false;
-    }
-  }
-
   async function toggleRunning() {
     if (!canToggle.value) return;
     const starting = store.running !== "running";
@@ -479,30 +262,15 @@ export function useDashboard() {
     error,
     members,
     nodeInUse,
-    editPorts,
-    editRoutingA,
-    editGroup,
-    importNodes,
-    subscriptions,
-    quick: settings.form,
-    quickLoading,
-    quickSaving,
-    quickDisabled,
-    selecting,
-    testing,
-    updating,
-    updatingAll,
-    subscriptionsBusy,
     stateLabel,
     canToggle,
+    editGroup,
+    selecting,
+    testing,
     toggleRunning,
     sync,
-    setQuick,
     selectNode,
     testNode,
     testMembers,
-    updateAll,
-    updateSubscription,
-    subscriptionAction,
   };
 }

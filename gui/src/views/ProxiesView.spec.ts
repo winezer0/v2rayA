@@ -216,15 +216,33 @@ describe("unified proxies page", () => {
     expect(listItem("Export to clipboard")).toBeTruthy();
     expect(listItem("Export to TXT file")).toBeTruthy();
   });
-  test("on a phone the node count and source filter use compact row layout", async () => {
+  test("on a phone the filters share a row and latency follows the view switch", async () => {
     wrapper.unmount();
     asPhone();
     wrapper = mountWithApp(ProxiesView);
     await flushPromises();
-    expect(wrapper.get(".proxies__row").classes()).toContain(
-      "proxies__row--compact",
+    const row = wrapper.get(".proxies__row");
+    expect(row.classes()).toContain("proxies__row--compact");
+    expect(row.get(".proxies__filters").findAll(".v-select")).toHaveLength(2);
+    const actions = row.get(".proxies__mobile-actions");
+    expect(
+      actions
+        .findAll("button")
+        .map((button) => button.attributes("aria-label") || button.text()),
+    ).toEqual(["Cards", "List", "Test latency"]);
+  });
+  test("keeps the desktop toolbar control order", () => {
+    const row = wrapper.get(".proxies__row");
+    expect(row.find(".proxies__mobile-actions").exists()).toBe(false);
+    const actions = [
+      ...row.element.querySelectorAll(
+        ".proxies__test-latency, .proxies__view-toggle",
+      ),
+    ];
+    const actionOrder = actions.map((action) =>
+      action.classList.contains("proxies__test-latency") ? "test" : "view",
     );
-    expect(wrapper.find(".proxies__source").exists()).toBe(true);
+    expect(actionOrder).toEqual(["test", "view"]);
   });
   test("the node menu adds the node to the group picked from its submenu", async () => {
     const card = wrapper.findAllComponents(NodeCard)[0];

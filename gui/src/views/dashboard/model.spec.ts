@@ -5,25 +5,17 @@ import type { VueWrapper } from "@vue/test-utils";
 import type * as api from "@/api";
 import {
   deleteV2ray,
-  getSetting,
   getTouch,
   postV2ray,
-  getPorts,
-  putSetting,
   putOutboundConnections,
   putOutboundSelection,
   getNodeLatency,
-  putSubscription,
 } from "@/api";
 import { watchConnected } from "@/api/connect";
 import type { TouchResponse, TouchServer } from "@/api/types";
 import { loadingState } from "@/composables/useLoading";
 import { closeAllNotices, noticeState } from "@/composables/useNotify";
-import {
-  closeAllDialogs,
-  closeDialog,
-  dialogState,
-} from "@/composables/useDialog";
+import { closeAllDialogs } from "@/composables/useDialog";
 import DialogHost from "@/components/hosts/DialogHost.vue";
 import GroupMembersDialog from "./GroupMembers.vue";
 import { useAppStore } from "@/stores/app";
@@ -33,15 +25,11 @@ import DashboardView from "../DashboardView.vue";
 vi.mock("@/api", async (original) => ({
   ...(await original<typeof api>()),
   getTouch: vi.fn(),
-  getSetting: vi.fn(),
   postV2ray: vi.fn(),
   deleteV2ray: vi.fn(),
-  getPorts: vi.fn(),
-  putSetting: vi.fn(),
   putOutboundSelection: vi.fn(),
   putOutboundConnections: vi.fn(),
   getNodeLatency: vi.fn(),
-  putSubscription: vi.fn(),
 }));
 vi.mock("@/api/connect", () => ({
   watchConnected: vi.fn((request: Promise<TouchResponse>) => request),
@@ -84,48 +72,29 @@ function response(running = false): TouchResponse {
 let wrapper: VueWrapper;
 const button = (text: string) =>
   wrapper.findAll("button").find((item) => item.text() === text)!;
-/** menus render in the body, so their entries are found there */
-const listItem = (text: string) =>
-  [...document.body.querySelectorAll<HTMLElement>(".v-list-item")].find(
-    (item) => item.textContent?.trim() === text,
-  )!;
 const control = () =>
   wrapper
     .getComponent(".dashboard-status")
     .findAll("button")
     .find((b) => /Start|Stop/.test(b.text()))!;
+/** menus render in the body, so their entries are found there */
+const listItem = (text: string) =>
+  [...document.body.querySelectorAll<HTMLElement>(".v-list-item")].find(
+    (item) => item.textContent?.trim() === text,
+  )!;
 
 beforeEach(() => {
   vi.clearAllMocks();
   closeAllNotices();
   closeAllDialogs();
-  vi.mocked(getPorts).mockResolvedValue({
-    socks5: 20170,
-    http: 20171,
-    httpWithPac: 20172,
-    socks5WithPac: 0,
-    api: { port: 0, services: [] },
-  });
-  vi.mocked(putSetting).mockResolvedValue(undefined);
-  vi.mocked(putSubscription).mockResolvedValue(response());
+  vi.mocked(postV2ray).mockResolvedValue(response(true));
+  vi.mocked(deleteV2ray).mockResolvedValue(response());
   vi.mocked(putOutboundSelection).mockResolvedValue(response());
   vi.mocked(putOutboundConnections).mockResolvedValue(response());
   // the tile pings the members once on arrival; a test that wants a
   // result arranges it after the mount
   vi.mocked(getNodeLatency).mockResolvedValue({ whiches: [] });
   vi.mocked(getTouch).mockResolvedValue(response());
-  vi.mocked(getSetting).mockResolvedValue({
-    setting: {
-      transparent: "close",
-      transparentType: "tproxy",
-      pacMode: "routingA",
-      logLevel: "info",
-    },
-    localGFWListVersion: "",
-    localGeositeVersion: "",
-  });
-  vi.mocked(postV2ray).mockResolvedValue(response(true));
-  vi.mocked(deleteV2ray).mockResolvedValue(response());
 });
 afterEach(() => {
   wrapper?.unmount();
@@ -133,21 +102,7 @@ afterEach(() => {
 });
 
 describe("dashboard", () => {
-  test("shows the subscription name above its host and names the menu", async () => {
-    const data = response();
-    data.touch.subscriptions[0].profileTitle = "Provider title";
-    vi.mocked(getTouch).mockResolvedValue(data);
-    wrapper = mountWithApp(DashboardView);
-    await flushPromises();
-    const row = wrapper.get(".dashboard-subscriptions .v-list-item");
-    expect(row.get("p").text()).toBe("Provider title");
-    expect(row.get("p + p").text()).toBe("subscription.example");
-    expect(row.get("button").attributes("aria-label")).toContain(
-      "Provider title",
-    );
-  });
-
-  test("shows the current group node, then starts and stops the core", async () => {
+  test("shows the current group node and starts and stops the core", async () => {
     wrapper = mountWithApp(DashboardView);
     await flushPromises();
     expect(wrapper.get('[role="status"]').text()).toBe("Ready");
@@ -168,7 +123,6 @@ describe("dashboard", () => {
   });
 
   test("keeps the confirmed state while starting and prevents duplicate requests", async () => {
-    // The project's ES library target predates Promise.withResolvers.
     let finish!: (value: TouchResponse) => void;
     const promise = new Promise<TouchResponse>((resolve) => {
       finish = resolve;
@@ -305,11 +259,11 @@ describe("dashboard", () => {
     await flushPromises();
     const connection = () => wrapper.get(".dashboard-connection").text();
     expect(connection()).toContain("Standalone");
-    expect(connection()).toContain("90 ms");
+    expect(connection()).not.toContain("90 ms");
     store.connectedServer[0].selected = false;
     await flushPromises();
     expect(connection()).toContain("Fast");
-    expect(connection()).toContain("20 ms");
+    expect(connection()).not.toContain("20 ms");
     expect(
       wrapper
         .get(".dashboard-latency")
@@ -336,7 +290,8 @@ describe("dashboard", () => {
       [{ _type: "server", id: 1 }],
       expect.any(AbortSignal),
     );
-    expect(connection()).toContain("17ms");
+    expect(connection()).not.toContain("17ms");
+    expect(wrapper.get(".dashboard-latency").text()).toContain("17ms");
   });
 
   test("chooses a member and returns to automatic routing through the picker", async () => {
@@ -368,137 +323,5 @@ describe("dashboard", () => {
       which: null,
     });
     expect(wrapper.get(".dashboard-connection").text()).not.toContain("Pinned");
-  });
-
-  test("autosaves the whole form from a quick control", async () => {
-    wrapper = mountWithApp(DashboardView);
-    await flushPromises();
-    await wrapper
-      .get('.dashboard-transparent input[type="checkbox"]')
-      .setValue(true);
-    await flushPromises();
-    const saved = vi.mocked(putSetting).mock.calls[0][0];
-    expect(saved).toMatchObject({
-      transparent: "close",
-      transparentType: "tproxy",
-      pacMode: "routingA",
-      logLevel: "info",
-      portSharing: true,
-      mux: 8,
-      tunAutoRoute: true,
-      subscriptionAutoUpdateIntervalHour: 0,
-    });
-    expect(putSetting).toHaveBeenCalledOnce();
-  });
-
-  test("updates all subscriptions sequentially and continues after an update fails", async () => {
-    const data = response();
-    data.touch.subscriptions[0].info =
-      "Used 1 GiB / 10 GiB · Expires 2026-10-01";
-    data.touch.subscriptions.push({
-      ...data.touch.subscriptions[0],
-      id: 2,
-      host: "second.example",
-    });
-    vi.mocked(getTouch).mockResolvedValue(data);
-    let reject!: (err: Error) => void;
-    vi.mocked(putSubscription)
-      .mockReturnValueOnce(
-        new Promise((_resolve, fail) => {
-          reject = fail;
-        }),
-      )
-      .mockResolvedValueOnce(data);
-    wrapper = mountWithApp(DashboardView);
-    await flushPromises();
-    expect(wrapper.get(".dashboard-subscriptions").text()).toContain(
-      "1 GiB / 10 GiB",
-    );
-    // the card's loading bar is indeterminate; the usage bar carries the value
-    expect(
-      wrapper
-        .findAll(".dashboard-subscriptions [role='progressbar']")
-        .map((bar) => bar.attributes("aria-valuenow"))
-        .filter((value) => value !== undefined),
-    ).toContain("10");
-    await button("Update all").trigger("click");
-    expect(putSubscription).toHaveBeenCalledTimes(1);
-    reject(new Error("Subscription unavailable"));
-    await flushPromises();
-    expect(
-      vi.mocked(putSubscription).mock.calls.map(([which]) => which),
-    ).toEqual([
-      { _type: "subscription", id: 1 },
-      { _type: "subscription", id: 2 },
-    ]);
-    expect(noticeState.current?.text).toContain("Subscription unavailable");
-    expect(button("Update all").attributes("disabled")).toBeUndefined();
-  });
-
-  test("asks once and bypasses the proxy for every subscription in Update all", async () => {
-    const data = response();
-    data.touch.subscriptions.push({
-      ...data.touch.subscriptions[0],
-      id: 2,
-      host: "second.example",
-    });
-    vi.mocked(getTouch).mockResolvedValue(data);
-    vi.mocked(getSetting).mockResolvedValue({
-      setting: {
-        transparent: "close",
-        transparentType: "tproxy",
-        pacMode: "routingA",
-        logLevel: "info",
-        proxyModeWhenSubscribe: "proxy",
-      },
-      localGFWListVersion: "",
-      localGeositeVersion: "",
-    });
-    vi.mocked(putSubscription).mockResolvedValue(data);
-    wrapper = mountWithApp(DashboardView);
-    await flushPromises();
-
-    await button("Update all").trigger("click");
-    await flushPromises();
-    expect(putSubscription).not.toHaveBeenCalled();
-    expect(dialogState.stack).toHaveLength(1);
-    expect(dialogState.stack[0].props).toMatchObject({
-      message:
-        "The core is stopped. Update all subscriptions without the proxy?",
-    });
-
-    closeDialog(dialogState.stack[0].id, true);
-    await flushPromises();
-
-    expect(vi.mocked(putSubscription).mock.calls).toEqual([
-      [{ _type: "subscription", id: 1 }, true],
-      [{ _type: "subscription", id: 2 }, true],
-    ]);
-    expect(dialogState.stack).toHaveLength(0);
-  });
-
-  test("reports a failed bypass check and does not start Update all", async () => {
-    vi.mocked(getSetting)
-      .mockResolvedValueOnce({
-        setting: {
-          transparent: "close",
-          transparentType: "tproxy",
-          pacMode: "routingA",
-          logLevel: "info",
-        },
-        localGFWListVersion: "",
-        localGeositeVersion: "",
-      })
-      .mockRejectedValueOnce(new Error("settings unavailable"));
-    wrapper = mountWithApp(DashboardView);
-    await flushPromises();
-
-    await button("Update all").trigger("click");
-    await flushPromises();
-
-    expect(noticeState.current?.text).toContain("settings unavailable");
-    expect(putSubscription).not.toHaveBeenCalled();
-    expect(dialogState.stack).toHaveLength(0);
-    expect(button("Update all").attributes("disabled")).toBeUndefined();
   });
 });

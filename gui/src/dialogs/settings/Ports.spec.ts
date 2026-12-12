@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { enableAutoUnmount, flushPromises } from "@vue/test-utils";
 import { mountWithApp } from "@/test/mount";
-import { closeAllDialogs, dialogState } from "@/composables/useDialog";
 import { closeAllNotices, noticeState } from "@/composables/useNotify";
 import en from "@/locales/en";
 
@@ -26,13 +25,11 @@ const loaded = {
 beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
-  closeAllDialogs();
   closeAllNotices();
   api.getPorts.mockResolvedValue(structuredClone(loaded));
   api.putPorts.mockResolvedValue({});
 });
 afterEach(() => {
-  closeAllDialogs();
   closeAllNotices();
   localStorage.clear();
 });
@@ -93,16 +90,11 @@ describe("the ports dialog", () => {
     expect(noticeState.current?.text).toContain("unreachable");
   });
 
-  test("opens the custom inbound dialog from ports", async () => {
+  test("does not duplicate the custom inbound entry in port actions", async () => {
     const w = mountWithApp(PortsDialog);
     await flushPromises();
-    expect(w.find('input[name="vmess"]').exists()).toBe(false);
-    await w
-      .findAll("button")
-      .find((b) => b.text() === en.customInbound.title)!
-      .trigger("click");
-    expect(dialogState.stack.at(-1)?.component.name).toBe(
-      "CustomInboundDialog",
+    expect(w.findAll("button").map((button) => button.text())).not.toContain(
+      en.customInbound.title,
     );
   });
 });

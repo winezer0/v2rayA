@@ -136,49 +136,83 @@ onMounted(sync);
               rows.length
             }}</span>
           </h2>
-          <v-select
-            v-model="source"
-            :items="sources"
-            :label="t('proxies.source')"
-            variant="outlined"
-            density="compact"
-            hide-details
-            class="proxies__source"
-          />
-          <v-select
-            v-model="sort"
-            :items="sorts"
-            :label="t('proxies.sort')"
-            variant="outlined"
-            density="compact"
-            hide-details
-            class="proxies__sort"
-          />
-          <v-spacer />
-          <v-btn
-            variant="tonal"
-            :prepend-icon="mdiSpeedometer"
-            :loading="testing"
-            :disabled="disabled || !listed.length"
-            @click="model.testListed()"
-            >{{ t("proxies.testLatency") }}</v-btn
-          >
-          <v-btn-toggle
-            v-model="view"
-            mandatory
-            divided
-            variant="outlined"
-            rounded="xl"
-            selected-class="bg-secondary-container text-on-secondary-container"
-            :aria-label="t('operations.view')"
-          >
-            <v-btn value="cards" :aria-label="t('proxies.cards')" width="48">
-              <v-icon :icon="mdiViewGridOutline" size="20" />
-            </v-btn>
-            <v-btn value="list" :aria-label="t('proxies.list')" width="48">
-              <v-icon :icon="mdiViewListOutline" size="20" />
-            </v-btn>
-          </v-btn-toggle>
+          <div class="proxies__filters">
+            <v-select
+              v-model="source"
+              :items="sources"
+              :label="t('proxies.source')"
+              variant="outlined"
+              density="compact"
+              hide-details
+              class="proxies__source"
+            />
+            <v-select
+              v-model="sort"
+              :items="sorts"
+              :label="t('proxies.sort')"
+              variant="outlined"
+              density="compact"
+              hide-details
+              class="proxies__sort"
+            />
+          </div>
+          <v-spacer v-if="!compact" />
+          <div v-if="compact" class="proxies__mobile-actions">
+            <v-btn-toggle
+              v-model="view"
+              class="proxies__view-toggle"
+              mandatory
+              divided
+              variant="outlined"
+              rounded="xl"
+              selected-class="bg-secondary-container text-on-secondary-container"
+              :aria-label="t('operations.view')"
+            >
+              <v-btn value="cards" :aria-label="t('proxies.cards')" width="48">
+                <v-icon :icon="mdiViewGridOutline" size="20" />
+              </v-btn>
+              <v-btn value="list" :aria-label="t('proxies.list')" width="48">
+                <v-icon :icon="mdiViewListOutline" size="20" />
+              </v-btn>
+            </v-btn-toggle>
+            <v-btn
+              class="proxies__test-latency"
+              variant="tonal"
+              :prepend-icon="mdiSpeedometer"
+              :loading="testing"
+              :disabled="disabled || !listed.length"
+              @click="model.testListed()"
+              >{{ t("proxies.testLatency") }}</v-btn
+            >
+          </div>
+          <template v-else>
+            <v-btn
+              class="proxies__test-latency"
+              variant="tonal"
+              :prepend-icon="mdiSpeedometer"
+              :loading="testing"
+              :disabled="disabled || !listed.length"
+              @click="model.testListed()"
+              >{{ t("proxies.testLatency") }}</v-btn
+            >
+            <v-btn-toggle
+              v-model="view"
+              class="proxies__view-toggle"
+              mandatory
+              divided
+              variant="outlined"
+              rounded="xl"
+              selected-class="bg-secondary-container text-on-secondary-container"
+              :aria-label="t('operations.view')"
+            >
+              <v-btn value="cards" :aria-label="t('proxies.cards')" width="48">
+                <v-icon :icon="mdiViewGridOutline" size="20" />
+              </v-btn>
+              <v-btn value="list" :aria-label="t('proxies.list')" width="48">
+                <v-icon :icon="mdiViewListOutline" size="20" />
+              </v-btn>
+            </v-btn-toggle>
+          </template>
         </div>
         <v-empty-state
           v-if="!rows.length"
@@ -416,9 +450,30 @@ onMounted(sync);
 .proxies__row--compact > h2 {
   flex-basis: 100%;
 }
-.proxies__row--compact .proxies__source {
-  flex-basis: 100%;
+.proxies__filters {
+  display: contents;
+}
+.proxies__row--compact .proxies__filters {
+  display: flex;
+  flex: 1 1 100%;
+  gap: 8px;
+  width: 100%;
+}
+.proxies__row--compact .proxies__filters > * {
+  flex: 1 1 0;
   max-width: none;
+  min-width: 0;
+}
+.proxies__mobile-actions {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+.proxies__mobile-actions > .v-btn {
+  flex-shrink: 1;
 }
 .proxies__label {
   min-width: 40px;

@@ -53,6 +53,22 @@ function select(w: VueWrapper, label: string, value: string) {
 }
 
 describe("the custom inbound dialog", () => {
+  test("shows local-host access guidance from a question-mark help button", async () => {
+    const w = mountWithApp(CustomInboundDialog);
+    await flushPromises();
+
+    const help = w.get(
+      `button[aria-label="${en.operations.helpManual}: ${en.customInbound.allowLocalHostAccess}"]`,
+    );
+    expect(w.text()).not.toContain(en.customInbound.allowLocalHostAccessHint);
+
+    await help.trigger("click");
+    await flushPromises();
+    expect(document.body.textContent).toContain(
+      en.customInbound.allowLocalHostAccessHint,
+    );
+  });
+
   test("loads inbounds and outbounds, then adds the legacy RoutingA body and refreshes the list", async () => {
     const w = mountWithApp(CustomInboundDialog);
     await flushPromises();
@@ -117,6 +133,8 @@ describe("the custom inbound dialog", () => {
     await flushPromises();
     await w.get('input[name="tag"]').setValue("direct");
     await w.get('input[name="port"]').setValue("65535");
+    await w.get('input[name="username"]').setValue("direct-user");
+    await w.get('input[name="password"]').setValue("direct-password");
     select(w, en.customInbound.outboundType, "routingA");
     await flushPromises();
     await w.get('textarea[name="routingARules"]').setValue("default: proxy");
@@ -131,11 +149,39 @@ describe("the custom inbound dialog", () => {
       outbound: "PROXY",
       outboundType: "direct",
       routingARules: "",
-      username: "",
-      password: "",
+      username: "direct-user",
+      password: "direct-password",
       allowLANConn: false,
       allowLocalHostAccess: false,
     });
+  });
+
+  test("generates both credentials for SOCKS and HTTP inbounds", async () => {
+    const w = mountWithApp(CustomInboundDialog);
+    await flushPromises();
+
+    for (const protocol of ["socks", "http"]) {
+      select(w, en.customInbound.protocol, protocol);
+      await flushPromises();
+      const generate = w
+        .findAll("button")
+        .find((button) => button.text() === en.customInbound.generatePassword)!;
+      await generate.trigger("click");
+
+      const username = w.get<HTMLInputElement>('input[name="username"]').element
+        .value;
+      const password = w.get<HTMLInputElement>('input[name="password"]').element
+        .value;
+      expect(
+        w.get<HTMLInputElement>('input[name="username"]').element.required,
+      ).toBe(true);
+      expect(
+        w.get<HTMLInputElement>('input[name="password"]').element.required,
+      ).toBe(true);
+      expect(username).toMatch(/^[A-Za-z0-9_-]{22}$/);
+      expect(password).toMatch(/^[A-Za-z0-9_-]{32}$/);
+      expect(username).not.toBe(password);
+    }
   });
 
   test("adds a Shadowsocks inbound with independent UDP and access settings", async () => {
@@ -286,6 +332,14 @@ describe("the custom inbound dialog", () => {
     expect(api.postCustomInbound).not.toHaveBeenCalled();
     closeAllNotices();
     select(w, en.customInbound.outbound, "PROXY");
+    await w.get("form").trigger("submit");
+    expect(noticeState.current?.text).toBe(
+      en.customInbound.credentialsRequired,
+    );
+    expect(api.postCustomInbound).not.toHaveBeenCalled();
+    closeAllNotices();
+    await w.get('input[name="username"]').setValue("alice");
+    await w.get('input[name="password"]').setValue("secret");
     api.postCustomInbound.mockRejectedValue(new Error("port occupied"));
     await w.get("form").trigger("submit");
     await flushPromises();

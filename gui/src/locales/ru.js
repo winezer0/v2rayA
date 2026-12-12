@@ -324,7 +324,7 @@ export default {
     },
   },
   customAddressPort: {
-    title: "Порты",
+    title: "Локальный смешанный вход",
     portSocks5: "Порт SOCKS5",
     portHttp: "Порт HTTP",
     portSocks5WithPac: "Порт SOCKS5 (с правилами)",
@@ -771,7 +771,7 @@ export default {
     },
   },
   customInbound: {
-    title: "Пользовательские входящие порты",
+    title: "Дополнительные пользовательские входы",
     tag: "Тег (имя примечания)",
     protocol: "Протокол",
     port: "Порт",
@@ -796,10 +796,10 @@ export default {
       "Не удалось сохранить пользовательский входящий порт: {message}",
     deleteFailed:
       "Не удалось удалить пользовательский входящий порт: {message}",
-    username: "Имя пользователя (необязательно)",
-    password: "Пароль (необязательно)",
-    authOptional: "оставьте пустым, чтобы отключить аутентификацию",
+    username: "Имя пользователя",
+    password: "Пароль",
     authEnabled: "требует имя пользователя и пароль",
+    credentialsRequired: "Укажите имя пользователя и пароль.",
     shadowsocks: "Shadowsocks",
     shareVMessTitle: "Поделиться входящим VMess",
     shareFailed: "Не удалось создать ссылку: {message}",

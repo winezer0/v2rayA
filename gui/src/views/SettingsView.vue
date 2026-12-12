@@ -344,6 +344,17 @@ defineExpose({ sync: () => settings.load() });
             hide-details
           />
         </SettingRow>
+        <SettingRow
+          :title="t('customAddressPort.title')"
+          action
+          @click="openPorts"
+        />
+        <SettingRow
+          :title="t('customInbound.title')"
+          :hint="t('customInbound.hint')"
+          action
+          @click="openInbounds"
+        />
       </v-list>
 
       <v-list class="mb-4" bg-color="surface-container-low" rounded="xl">
@@ -495,17 +506,6 @@ defineExpose({ sync: () => settings.load() });
 
       <v-list bg-color="surface-container-low" rounded="xl">
         <v-list-subheader>{{ t("setting.sections.more") }}</v-list-subheader>
-        <SettingRow
-          :title="t('customAddressPort.title')"
-          action
-          @click="openPorts"
-        />
-        <SettingRow
-          :title="t('customInbound.title')"
-          :hint="t('customInbound.hint')"
-          action
-          @click="openInbounds"
-        />
         <SettingRow
           :title="t('dns.title')"
           :subtitle="t('dns.colServer')"
