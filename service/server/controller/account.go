@@ -73,7 +73,7 @@ func PostLocalLogin(ctx *gin.Context) {
 		common.Response(ctx, common.UNAUTHORIZED, common.Coded("LOCAL_AUTH_UNAVAILABLE", errors.New("local login is not available for this request"), nil))
 		return
 	}
-	token, err := jwt.MakeLocalSessionJWT()
+	token, err := service.LoginLocally()
 	if err != nil {
 		common.ResponseError(ctx, logError(err))
 		return

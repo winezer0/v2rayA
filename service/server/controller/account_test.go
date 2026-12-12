@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/v2rayA/v2rayA/conf"
 	"github.com/v2rayA/v2rayA/db"
+	"github.com/v2rayA/v2rayA/db/configure"
 	"github.com/v2rayA/v2rayA/server/service"
 )
 
@@ -65,7 +66,7 @@ func TestPostLoginBindsBodyBeforeTakingSemaphore(t *testing.T) {
 	}
 }
 
-func TestLocalLoginRequiresEligibleRequestAndIssuesRestrictedSession(t *testing.T) {
+func TestLocalLoginRequiresEligibleRequestAndIssuesStandardSession(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	username := "local-auth-bypass-test"
 	if _, err := service.Register(username, "test-password"); err != nil {
@@ -126,8 +127,15 @@ func TestLocalLoginRequiresEligibleRequestAndIssuesRestrictedSession(t *testing.
 	if err := json.Unmarshal(claimsJSON, &claims); err != nil {
 		t.Fatal(err)
 	}
-	if claims["local_session"] != true {
-		t.Fatalf("local session claim = %#v", claims["local_session"])
+	accounts, err := configure.GetAccounts()
+	if err != nil || len(accounts) == 0 {
+		t.Fatalf("configured accounts = %v, error = %v", accounts, err)
+	}
+	if claims["uname"] != accounts[0][0] {
+		t.Fatalf("session username = %#v, want first configured account %q", claims["uname"], accounts[0][0])
+	}
+	if _, exists := claims["local_session"]; exists {
+		t.Fatal("local login issued a special session claim")
 	}
 }
 

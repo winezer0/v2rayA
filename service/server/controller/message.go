@@ -20,7 +20,7 @@ var upgrader = websocket.Upgrader{
 }
 
 func WsMessage(ctx *gin.Context) {
-	if !jwt.IsAuthenticated(ctx) || (jwt.IsLocalSession(ctx) && !jwt.IsLocalBrowserRequest(ctx.Request, true)) {
+	if !jwt.IsAuthenticated(ctx) {
 		common.Response(ctx, common.UNAUTHORIZED, "unauthorized")
 		return
 	}

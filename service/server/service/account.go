@@ -12,6 +12,23 @@ func Login(username, password string) (token string, err error) {
 	if !IsValidAccount(username, password) {
 		return "", common.Coded("WRONG_CREDENTIALS", fmt.Errorf("wrong username or password"), nil)
 	}
+	return issueSessionToken(username)
+}
+
+// LoginLocally creates a standard session for the first configured account.
+// Callers must restrict access to this helper to eligible local requests.
+func LoginLocally() (token string, err error) {
+	accounts, err := configure.GetAccounts()
+	if err != nil {
+		return "", err
+	}
+	if len(accounts) == 0 {
+		return "", fmt.Errorf("no account is available for local login")
+	}
+	return issueSessionToken(accounts[0][0])
+}
+
+func issueSessionToken(username string) (token string, err error) {
 	dur := jwt.SessionLifetime
 	return jwt.MakeJWT(map[string]string{
 		"uname": username,

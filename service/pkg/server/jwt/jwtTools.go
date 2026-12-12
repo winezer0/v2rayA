@@ -9,7 +9,6 @@ import (
 	"github.com/golang-jwt/jwt/v5/request"
 	"github.com/pkg/errors"
 	"github.com/v2rayA/v2rayA/common"
-	"github.com/v2rayA/v2rayA/conf"
 )
 
 const SessionLifetime = 30 * 24 * time.Hour
@@ -72,16 +71,6 @@ func JWTAuth(Admin bool) gin.HandlerFunc {
 				return
 			}
 		}
-		localSession := false
-		if localClaim, exists := mapClaims["local_session"]; exists {
-			isLocal, ok := localClaim.(bool)
-			if !ok || !isLocal || !conf.GetEnvironmentConfig().LocalAuthBypass || !IsLocalBrowserRequest(ctx.Request, false) {
-				common.Response(ctx, common.UNAUTHORIZED, common.Coded("SESSION_INVALID", errors.New("this local session is restricted to same-origin loopback requests"), nil))
-				ctx.Abort()
-				return
-			}
-			localSession = true
-		}
 		//如果需要Admin权限
 		if Admin {
 			adminVal, _ := mapClaims["admin"]
@@ -96,9 +85,6 @@ func JWTAuth(Admin bool) gin.HandlerFunc {
 			ctx.Set("Name", name)
 		}
 		ctx.Set("JWTAuthenticated", true)
-		if localSession {
-			ctx.Set("LocalSession", true)
-		}
 	}
 }
 
@@ -113,21 +99,8 @@ func MakeJWT(payload map[string]string, expDuration *time.Duration) (string, err
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(getSecret())
 }
 
-func MakeLocalSessionJWT() (string, error) {
-	claims := jwt.MapClaims{
-		"uname":         "local",
-		"local_session": true,
-		"exp":           jwt.NewNumericDate(time.Now().Add(SessionLifetime)),
-	}
-	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(getSecret())
-}
-
 func IsAuthenticated(ctx *gin.Context) bool {
 	return ctx.GetBool("JWTAuthenticated")
-}
-
-func IsLocalSession(ctx *gin.Context) bool {
-	return ctx.GetBool("LocalSession")
 }
 
 // ValidateToken validates a JWT token string and returns true if valid

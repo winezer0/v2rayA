@@ -6,24 +6,22 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
-	"github.com/v2rayA/v2rayA/conf"
 	"github.com/v2rayA/v2rayA/pkg/server/jwt"
 )
 
-func TestWebSocketUsesLocalSessionRequestRestrictions(t *testing.T) {
+func TestWebSocketUsesStandardJWTAuthentication(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	previous := *conf.GetEnvironmentConfig()
-	t.Cleanup(func() { conf.SetConfig(previous) })
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer listener.Close()
-	conf.SetConfig(conf.Params{Address: listener.Addr().String(), LocalAuthBypass: true})
-	token, err := jwt.MakeLocalSessionJWT()
+	duration := time.Hour
+	token, err := jwt.MakeJWT(map[string]string{"uname": "websocket-user"}, &duration)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +44,7 @@ func TestWebSocketUsesLocalSessionRequestRestrictions(t *testing.T) {
 	}
 	_ = conn.Close()
 
-	request := httptest.NewRequest(http.MethodGet, "/api/message?Authorization="+url.QueryEscape(token), nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/message", nil)
 	request.Host = listener.Addr().String()
 	request.RemoteAddr = "192.0.2.10:40000"
 	request.Header.Set("Upgrade", "websocket")
