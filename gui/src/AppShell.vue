@@ -216,7 +216,7 @@ async function announceVersion() {
       action: {
         label: "GitHub",
         onClick: () =>
-          window.open("https://github.com/v2rayA/v2rayA/releases", "_blank"),
+          window.open("https://github.com/winezer0/v2rayA/releases", "_blank"),
       },
     });
   if (v.coreVersionValid === false)

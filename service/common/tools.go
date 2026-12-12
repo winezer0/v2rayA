@@ -100,30 +100,119 @@ func VersionGreaterEqual(v1, v2 string) (is bool, err error) {
 	if PrefixListSatisfyString(HighPriority, v2) != -1 {
 		return false, nil
 	}
-	v1 = strings.TrimPrefix(v1, "v")
-	v2 = strings.TrimPrefix(v2, "v")
-	v1 = strings.ReplaceAll(v1, "-", ".")
-	v2 = strings.ReplaceAll(v2, "-", ".")
-	a1 := strings.Split(v1, ".")
-	a2 := strings.Split(v2, ".")
-	l := Min(len(a1), len(a2))
-	var vv1, vv2 int
-	for i := 0; i < l; i++ {
-		vv1, err = strconv.Atoi(a1[i])
+	a, err := parseVersion(v1)
+	if err != nil {
+		return false, err
+	}
+	b, err := parseVersion(v2)
+	if err != nil {
+		return false, err
+	}
+	return compareVersion(a, b) >= 0, nil
+}
+
+type parsedVersion struct {
+	parts      []int
+	prerelease []string
+}
+
+func parseVersion(version string) (parsedVersion, error) {
+	version = strings.TrimPrefix(version, "v")
+	if core, _, ok := strings.Cut(version, "+"); ok {
+		version = core
+	}
+	core, prerelease, hasPrerelease := strings.Cut(version, "-")
+	parts := strings.Split(core, ".")
+	parsed := parsedVersion{parts: make([]int, len(parts))}
+	for i, part := range parts {
+		value, err := strconv.Atoi(part)
 		if err != nil {
-			return
+			return parsedVersion{}, fmt.Errorf("invalid version %q: %w", version, err)
 		}
-		vv2, err = strconv.Atoi(a2[i])
-		if err != nil {
-			return
+		parsed.parts[i] = value
+	}
+	if hasPrerelease {
+		if prerelease == "" {
+			return parsedVersion{}, fmt.Errorf("invalid version %q: empty prerelease", version)
 		}
-		if vv1 < vv2 {
-			return false, nil
-		} else if vv1 > vv2 {
-			return true, nil
+		parsed.prerelease = strings.Split(prerelease, ".")
+	}
+	return parsed, nil
+}
+
+func compareVersion(a, b parsedVersion) int {
+	for i := 0; i < Min(len(a.parts), len(b.parts)); i++ {
+		if a.parts[i] < b.parts[i] {
+			return -1
+		}
+		if a.parts[i] > b.parts[i] {
+			return 1
 		}
 	}
-	return len(a1) >= len(a2), nil
+	if len(a.parts) < len(b.parts) {
+		return -1
+	}
+	if len(a.parts) > len(b.parts) {
+		return 1
+	}
+	if len(a.prerelease) == 0 && len(b.prerelease) > 0 {
+		return 1
+	}
+	if len(a.prerelease) > 0 && len(b.prerelease) == 0 {
+		return -1
+	}
+	for i := 0; i < Min(len(a.prerelease), len(b.prerelease)); i++ {
+		if result := compareVersionIdentifier(a.prerelease[i], b.prerelease[i]); result != 0 {
+			return result
+		}
+	}
+	if len(a.prerelease) < len(b.prerelease) {
+		return -1
+	}
+	if len(a.prerelease) > len(b.prerelease) {
+		return 1
+	}
+	return 0
+}
+
+func compareVersionIdentifier(a, b string) int {
+	aNumeric, bNumeric := isNumericVersionIdentifier(a), isNumericVersionIdentifier(b)
+	if aNumeric && bNumeric {
+		a = strings.TrimLeft(a, "0")
+		b = strings.TrimLeft(b, "0")
+		if a == "" {
+			a = "0"
+		}
+		if b == "" {
+			b = "0"
+		}
+		if len(a) < len(b) {
+			return -1
+		}
+		if len(a) > len(b) {
+			return 1
+		}
+		return strings.Compare(a, b)
+	}
+	if aNumeric {
+		return -1
+	}
+	if bNumeric {
+		return 1
+	}
+	return strings.Compare(a, b)
+}
+
+func isNumericVersionIdentifier(value string) bool {
+	if value == "" {
+		return false
+	}
+	for _, r := range value {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // IsDocker return true only if the environment SHOULD be docker
