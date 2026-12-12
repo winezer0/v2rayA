@@ -492,7 +492,6 @@ export default {
   },
   axios: {
     messages: {
-      optimizeBackend: "Change the v2rayA service address?",
       noBackendFound:
         "Cannot find v2rayA at {url}. Make sure v2rayA is running at this address.",
       cannotCommunicate: [

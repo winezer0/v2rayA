@@ -50,7 +50,6 @@ import {
   useNotify,
   useTraffic,
 } from "@/composables";
-import { useDialog } from "@/composables/useDialog";
 import BannerHost from "@/components/hosts/BannerHost.vue";
 import DialogHost from "@/components/hosts/DialogHost.vue";
 import LoadingHost from "@/components/hosts/LoadingHost.vue";
@@ -285,7 +284,7 @@ async function startSession() {
 
 setSessionStarter(startSession);
 setRefresher(() => pageRef.value?.sync?.());
-installClientHooks({ openAddressDialog: openPorts });
+installClientHooks();
 
 // ---- the core's state ---------------------------------------------------------
 
@@ -360,13 +359,6 @@ async function toggleRunning() {
   } finally {
     toggling.value = false;
   }
-}
-
-// ---- the address dialog -------------------------------------------------------
-
-async function openPorts() {
-  const { default: PortsDialog } = await import("@/dialogs/settings/Ports.vue");
-  useDialog().open(PortsDialog, {}, { width: 520 });
 }
 
 // ---- theme and language ---------------------------------------------------------

@@ -1,7 +1,7 @@
 // What the app does with a failed request beyond the caller's own notice:
-// a 401 ends the session, and a backend that cannot be reached is
-// announced once per address with the way out (the address dialog, the
-// manual). This is the old axios interceptor's UI, as a banner.
+// a 401 ends the session, and a backend that cannot be reached is announced
+// once per origin with a way to retry. This is the old axios interceptor's UI,
+// as a banner.
 import { setClientHooks, type ApiError } from "@/api/client";
 import { showBanner, withdrawBanner } from "@/composables/useBanner";
 import i18n from "@/plugins/i18n";
@@ -10,7 +10,7 @@ import { useAppStore } from "@/stores/app";
 
 let informed = "";
 
-export function installClientHooks(ui: { openAddressDialog(): void }): void {
+export function installClientHooks(): void {
   const t = i18n.global.t;
   const informNotRunning = (url: string) => {
     if (informed === url) return;
@@ -20,8 +20,8 @@ export function installClientHooks(ui: { openAddressDialog(): void }): void {
       kind: "warning",
       text: t("axios.messages.noBackendFound", { url }),
       action: {
-        label: t("axios.messages.optimizeBackend"),
-        onClick: ui.openAddressDialog,
+        label: t("operations.refresh"),
+        onClick: () => window.location.reload(),
       },
     });
   };

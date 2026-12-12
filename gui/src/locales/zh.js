@@ -478,7 +478,6 @@ export default {
   },
   axios: {
     messages: {
-      optimizeBackend: "是否修改 v2rayA 服务端地址？",
       noBackendFound: "未在 {url} 检测到v2rayA服务端，请确定v2rayA正常运行",
       cannotCommunicate: [
         "无法通信。如果服务端已正常运行且端口已开放，原因可能是当前浏览器不允许https页面访问http地址。可以换用Chrome，或直接用http打开服务端地址上的界面。",

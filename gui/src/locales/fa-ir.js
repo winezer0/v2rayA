@@ -489,7 +489,6 @@ export default {
   },
   axios: {
     messages: {
-      optimizeBackend: "نشانی سرویس v2rayA تغییر کند؟",
       noBackendFound:
         "v2rayA در {url} پیدا نشد. مطمئن شوید v2rayA در این نشانی در حال اجرا است.",
       cannotCommunicate: [
