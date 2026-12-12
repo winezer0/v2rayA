@@ -98,6 +98,7 @@ jobs:
             Copy-Item -Path "D:\geosite.dat" -Destination "$payloadDir\data\LoyalsoldierSite.dat"
 
             if ($buildInstallers) {
+              Copy-Item -Path ".\LICENSE" -Destination "D:\LICENSE.txt"
               Copy-Item -Path ".\install\windows-inno\v2raya.ico" -Destination "D:\v2raya.ico"
               Copy-Item -Path ".\install\windows-inno\ChineseSimplified.isl" -Destination "D:\ChineseSimplified.isl"
               $issPath = "D:\windows_$folderArch.iss"
