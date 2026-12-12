@@ -326,7 +326,11 @@ defineExpose({ sync: () => settings.load() });
             </SettingRow>
           </div>
         </v-expand-transition>
-        <SettingRow v-if="!store.lite" :title="t('setting.ipForwardOn')">
+        <SettingRow
+          v-if="!store.lite"
+          :title="t('setting.ipForwardOn')"
+          :hint="t('setting.messages.ipForwardOn')"
+        >
           <v-switch
             v-model="form.ipforward"
             :aria-label="t('setting.ipForwardOn')"
@@ -444,7 +448,10 @@ defineExpose({ sync: () => settings.load() });
         />
         <v-expand-transition>
           <div v-if="form.inboundSniffing !== 'disable'">
-            <SettingRow title="RouteOnly">
+            <SettingRow
+              title="RouteOnly"
+              :hint="t('setting.messages.routeOnly')"
+            >
               <v-switch
                 v-model="form.routeOnly"
                 aria-label="RouteOnly"

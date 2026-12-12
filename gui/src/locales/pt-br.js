@@ -300,6 +300,10 @@ export default {
     messages: {
       inboundSniffing:
         "Inspeciona o tráfego de entrada. Se estiver desativado, parte do tráfego poderá não ser redirecionada corretamente.",
+      ipForwardOn:
+        "Permite que o sistema encaminhe tráfego IP entre interfaces de rede. Ative somente ao usar esta máquina como gateway para outros dispositivos junto com o proxy transparente. Geralmente não é necessário para usar o proxy nesta máquina ou disponibilizar portas SOCKS/HTTP.",
+      routeOnly:
+        "Quando ativado, os domínios ou IPs detectados são usados apenas para o roteamento e não substituem o endereço de destino da conexão.",
       gfwlist:
         "Baseia-se na data de modificação do arquivo, que às vezes é posterior à versão mais recente online.",
       transparentProxy:

@@ -294,6 +294,10 @@ export default {
     messages: {
       inboundSniffing:
         "Sniff inbound traffic. If it is not turned on, some traffic may not be diverted correctly.",
+      ipForwardOn:
+        "Allows the system to forward IP traffic between network interfaces. Enable this only when using this machine as a gateway for other devices with transparent proxy. It is usually unnecessary for proxying traffic on this machine or exposing SOCKS/HTTP proxy ports.",
+      routeOnly:
+        "When enabled, sniffed domains or IPs are used only for routing and do not replace the connection's destination address.",
       gfwlist:
         "Based on modified time of file which sometimes is after latest version online.",
       transparentProxy:
