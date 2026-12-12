@@ -163,6 +163,29 @@ jobs:
           if [ "$GOARCH" = amd64 ]; then
             check archlinux:latest 'pacman -U --noconfirm "/packages/installer_archlinux_$NAME.pkg.tar.zst" && v2raya --version'
           fi
+      - name: Build Portable Linux Archive
+        shell: bash
+        run: |
+          archive="v2raya_portable_linux_${FRIENDLY_ARCH}_${VERSION}.tar.gz"
+          portable_dir="v2raya_portable_linux_${FRIENDLY_ARCH}_${VERSION}"
+          mkdir -p "portable/$portable_dir/data"
+          install -m 755 pkg/v2raya "portable/$portable_dir/v2raya"
+          install -m 755 pkg/v2raya_core "portable/$portable_dir/v2raya_core"
+          install -m 644 pkg/geoip.dat pkg/geosite.dat "portable/$portable_dir/data/"
+          cp install/portable/README.md "portable/$portable_dir/README.md"
+          cat > "portable/$portable_dir/start-v2raya.sh" <<'EOF'
+          #!/bin/sh
+          set -eu
+          APP_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+          exec "$APP_DIR/v2raya" --config "$APP_DIR/config" --v2ray-assetsdir "$APP_DIR/data" --address 127.0.0.1:2017 "$@"
+          EOF
+          chmod 755 "portable/$portable_dir/start-v2raya.sh"
+          tar -C portable -czf "$archive" "$portable_dir"
+      - name: Upload Portable Linux Archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: v2raya_portable_linux_${{ steps.get_filename.outputs.FRIENDLY_ARCH }}_${{ inputs.version }}.tar.gz
+          path: v2raya_portable_linux_${{ steps.get_filename.outputs.FRIENDLY_ARCH }}_${{ inputs.version }}.tar.gz
       - name: Upload Arch Linux Package
         uses: actions/upload-artifact@v7
         with:

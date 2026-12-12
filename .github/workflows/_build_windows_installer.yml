@@ -99,6 +99,41 @@ jobs:
           cd $CurrentDir
           Copy-Item -Path D:\installer_windows_inno_x64compatible.exe -Destination $CurrentDir\installer_windows_inno_x64_${{ inputs.version }}.exe
           Copy-Item -Path D:\installer_windows_inno_arm64.exe -Destination $CurrentDir\installer_windows_inno_arm64_${{ inputs.version }}.exe
+      - name: Build Portable Windows Archives
+        shell: pwsh
+        run: |
+          $version = "${{ inputs.version }}"
+          $readme = "install\portable\README.md"
+          $targets = @(
+            @{ Arch = "x64"; Source = "D:\v2raya-x64compatible-windows" },
+            @{ Arch = "arm64"; Source = "D:\v2raya-arm64-windows" }
+          )
+          foreach ($target in $targets) {
+            $archiveName = "v2raya_portable_windows_$($target.Arch)_$version.zip"
+            $portableDirName = "v2raya_portable_windows_$($target.Arch)_$version"
+            $portableDir = Join-Path $env:RUNNER_TEMP $portableDirName
+            New-Item -ItemType Directory -Path $portableDir -Force | Out-Null
+            Copy-Item -Path "$($target.Source)\*" -Destination $portableDir -Recurse -Force
+            Copy-Item -LiteralPath $readme -Destination (Join-Path $portableDir "README.md")
+            $launcher = @'
+          @echo off
+          setlocal
+          set "APP_DIR=%~dp0"
+          "%APP_DIR%bin\v2raya.exe" --config "%APP_DIR%config" --v2ray-assetsdir "%APP_DIR%data" --address 127.0.0.1:2017
+          '@
+            $launcher | Set-Content -LiteralPath (Join-Path $portableDir "start-v2raya.cmd") -Encoding ascii
+            Compress-Archive -Path "$portableDir\*" -DestinationPath $archiveName -Force
+          }
+      - name: Upload Portable Windows x64
+        uses: actions/upload-artifact@v7
+        with:
+          name: v2raya_portable_windows_x64_${{ inputs.version }}.zip
+          path: v2raya_portable_windows_x64_${{ inputs.version }}.zip
+      - name: Upload Portable Windows arm64
+        uses: actions/upload-artifact@v7
+        with:
+          name: v2raya_portable_windows_arm64_${{ inputs.version }}.zip
+          path: v2raya_portable_windows_arm64_${{ inputs.version }}.zip
       - name: Upload x64 Build
         uses: actions/upload-artifact@v7
         with:
