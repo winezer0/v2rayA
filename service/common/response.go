@@ -39,6 +39,7 @@ const (
 	SUCCESS         = "SUCCESS"
 	FAIL            = "FAIL"
 	UNAUTHORIZED    = "UNAUTHORIZED"
+	FORBIDDEN       = "FORBIDDEN"
 	RequestIdHeader = "X-V2raya-Request-Id"
 )
 
@@ -60,6 +61,9 @@ func Response(ctx *gin.Context, code Code, data interface{}) (status int, body g
 	if code == UNAUTHORIZED {
 		code = FAIL
 		status = http.StatusUnauthorized
+	} else if code == FORBIDDEN {
+		code = FAIL
+		status = http.StatusForbidden
 	}
 	if code == FAIL {
 		switch data := data.(type) {

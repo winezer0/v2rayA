@@ -116,7 +116,7 @@ client.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");
   if (token !== null && url.startsWith(apiRoot())) {
     config.headers = config.headers ?? {};
-    config.headers.Authorization = token;
+    config.headers["X-Session-Token"] = token;
     config.headers["X-V2raya-Request-Id"] = nanoid();
   }
   // Every request gets the session's controller, so a reset aborts it; a
@@ -178,7 +178,13 @@ client.interceptors.response.use(
         url.includes("/api/login") ||
         url.includes("/api/local-login") ||
         url.includes("/api/account");
-      if (err.response.status === 401 && !isAuthAction) {
+      const challenge = String(
+        err.response.headers["www-authenticate"] ??
+          err.response.headers["WWW-Authenticate"] ??
+          "",
+      );
+      const isBasicChallenge = /^\s*Basic(?:\s|$)/i.test(challenge);
+      if (err.response.status === 401 && !isAuthAction && !isBasicChallenge) {
         hooks.onUnauthorized?.();
       }
     } else if (location.protocol === "https:" && /^http:\/\//i.test(url)) {

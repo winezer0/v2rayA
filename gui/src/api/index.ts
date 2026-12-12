@@ -34,6 +34,10 @@ export const postLogin = (body: { username: string; password: string }) =>
   call<{ token: string }>({ url: "login", method: "post", data: body });
 export const postLocalLogin = () =>
   call<{ token: string }>({ url: "local-login", method: "post" });
+export const getSession = () =>
+  call<{ authenticated: boolean }>({ url: "session", method: "get" });
+export const getWebSocketTicket = () =>
+  call<{ ticket: string }>({ url: "websocket-ticket", method: "post" });
 export const getVersion = () =>
   call<VersionResponse>({ url: "version", method: "get" });
 export const getParams = () =>

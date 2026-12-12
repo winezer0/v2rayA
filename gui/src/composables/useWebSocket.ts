@@ -12,6 +12,7 @@ export interface MessageSocket {
 }
 
 export function createMessageSocket(handlers: {
+  requestTicket(): Promise<string>;
   onMessage(msg: WsMessage): void;
   onOpen(): void;
 }): MessageSocket {
@@ -19,8 +20,9 @@ export function createMessageSocket(handlers: {
   let retries = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let stopped = false;
+  let connecting = false;
 
-  function url(): string {
+  function url(ticket: string): string {
     let root = apiRoot();
     if (!root.trim() || root.startsWith("/"))
       root = location.protocol + "//" + location.host + root;
@@ -28,46 +30,59 @@ export function createMessageSocket(handlers: {
     const proto = u.protocol === "https:" ? "wss" : "ws";
     let base = u.pathname;
     if (base.endsWith("/api")) base = base.slice(0, -4);
-    return `${proto}://${u.host}${base}/api/message?Authorization=${encodeURIComponent(localStorage.getItem("token") ?? "")}`;
+    return `${proto}://${u.host}${base}/api/message?ticket=${encodeURIComponent(ticket)}`;
   }
 
-  function connect() {
+  function retry() {
     if (stopped) return;
-    const socket = new WebSocket(url());
-    ws = socket;
-    socket.onopen = () => {
-      retries = 0;
-      handlers.onOpen();
-    };
-    socket.onmessage = (ev) => {
-      if (!ev.data) return;
-      let msg: unknown;
-      try {
-        msg = JSON.parse(ev.data);
-      } catch {
-        // a proxy's error page or a truncated frame is not a message
-        return;
-      }
-      handlers.onMessage(msg as Parameters<typeof handlers.onMessage>[0]);
-    };
-    socket.onclose = () => {
-      socket.onmessage = null;
-      if (ws === socket) ws = null;
+    const delay = Math.min(1000 * 2 ** retries, 30_000);
+    retries++;
+    timer = setTimeout(() => {
+      timer = null;
+      if (ws === null) void connect();
+    }, delay);
+  }
+
+  async function connect() {
+    if (stopped || connecting) return;
+    connecting = true;
+    try {
+      const ticket = await handlers.requestTicket();
       if (stopped) return;
-      const delay = Math.min(1000 * 2 ** retries, 30_000);
-      retries++;
-      timer = setTimeout(() => {
-        timer = null;
-        if (ws === null) connect();
-      }, delay);
-    };
+      const socket = new WebSocket(url(ticket));
+      ws = socket;
+      socket.onopen = () => {
+        retries = 0;
+        handlers.onOpen();
+      };
+      socket.onmessage = (ev) => {
+        if (!ev.data) return;
+        let msg: unknown;
+        try {
+          msg = JSON.parse(ev.data);
+        } catch {
+          // a proxy's error page or a truncated frame is not a message
+          return;
+        }
+        handlers.onMessage(msg as Parameters<typeof handlers.onMessage>[0]);
+      };
+      socket.onclose = () => {
+        socket.onmessage = null;
+        if (ws === socket) ws = null;
+        retry();
+      };
+    } catch {
+      retry();
+    } finally {
+      connecting = false;
+    }
   }
 
   return {
     start() {
       stopped = false;
       if (ws) ws.close();
-      connect();
+      void connect();
     },
     stop() {
       stopped = true;
@@ -87,6 +102,7 @@ export function createMessageSocket(handlers: {
 
 /** useMessageSocket binds a socket to the current effect scope: it stops when the scope does. */
 export function useMessageSocket(handlers: {
+  requestTicket(): Promise<string>;
   onMessage(msg: WsMessage): void;
   onOpen(): void;
 }): MessageSocket {

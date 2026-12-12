@@ -22,6 +22,7 @@ export function normalizeOutbounds(outbounds: unknown): string[] {
 
 /** The core's state as the backend reports it; text for it comes from the locale. */
 export type Running = "checking" | "running" | "stopped" | "paused";
+export type AuthState = "checking" | "anonymous" | "authenticated";
 export type ThemePreference = "auto" | "light" | "dark";
 /** The page's destinations, in the order the rail and the bar show them. */
 export type View =
@@ -39,6 +40,7 @@ export type View =
 export const useAppStore = defineStore("app", {
   state: () => ({
     token: localStorage.getItem("token") ?? "",
+    authState: "checking" as AuthState,
     backendAddress: localStorage.getItem("backendAddress") ?? "",
     running: "checking" as Running,
     networkPaused: false,
@@ -85,6 +87,9 @@ export const useAppStore = defineStore("app", {
     },
   },
   actions: {
+    setAuthState(state: AuthState) {
+      this.authState = state;
+    },
     setToken(token: string) {
       this.token = token;
       if (token) localStorage.setItem("token", token);

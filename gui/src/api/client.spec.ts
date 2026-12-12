@@ -20,9 +20,11 @@ type Sent = {
   body: unknown;
 };
 const sent: Sent[] = [];
-let reply: (
-  config: AxiosRequestConfig,
-) => Promise<{ status: number; data: unknown }> = async () => ({
+let reply: (config: AxiosRequestConfig) => Promise<{
+  status: number;
+  data: unknown;
+  headers?: Record<string, string>;
+}> = async () => ({
   status: 200,
   data: { code: "SUCCESS", data: {} },
 });
@@ -48,7 +50,12 @@ client.defaults.adapter = async (config) => {
       new Error(`Request failed with status code ${r.status}`),
       {
         config,
-        response: { status: r.status, data: r.data, headers: {}, config },
+        response: {
+          status: r.status,
+          data: r.data,
+          headers: r.headers ?? {},
+          config,
+        },
         isAxiosError: true,
       },
     );
@@ -57,7 +64,7 @@ client.defaults.adapter = async (config) => {
   return {
     status: r.status,
     statusText: "OK",
-    headers: {},
+    headers: r.headers ?? {},
     config,
     data: r.data,
   };
@@ -77,13 +84,15 @@ describe("the client sends what the old components sent", () => {
   test("token and request id only on the backend's own requests", async () => {
     await call({ url: "touch", method: "get" });
     expect(sent[0].url).toBe(`${apiRoot()}/touch`);
-    expect(sent[0].headers.Authorization).toBe("tok-1");
+    expect(sent[0].headers["X-Session-Token"]).toBe("tok-1");
+    expect(sent[0].headers.Authorization).toBeUndefined();
     expect(String(sent[0].headers["X-V2raya-Request-Id"])).toMatch(
       /^[A-Za-z0-9_-]{21}$/,
     );
     await client
       .get("http://elsewhere.test/api/version")
       .catch(() => undefined);
+    expect(sent[1].headers["X-Session-Token"]).toBeUndefined();
     expect(sent[1].headers.Authorization).toBeUndefined();
     expect(sent[1].headers["X-V2raya-Request-Id"]).toBeUndefined();
   });
@@ -163,6 +172,19 @@ describe("the client sends what the old components sent", () => {
       data: { username: "u", password: "p" },
     }).catch(() => undefined);
     expect(onUnauthorized).toHaveBeenCalledTimes(1);
+    setClientHooks({ onUnauthorized: undefined });
+  });
+
+  test("Basic challenge does not clear the application session", async () => {
+    const onUnauthorized = vi.fn();
+    setClientHooks({ onUnauthorized });
+    reply = async () => ({
+      status: 401,
+      data: { code: "FAIL", message: "basic auth required", data: null },
+      headers: { "www-authenticate": 'Basic realm="v2rayA"' },
+    });
+    await call({ url: "touch", method: "get" }).catch(() => undefined);
+    expect(onUnauthorized).not.toHaveBeenCalled();
     setClientHooks({ onUnauthorized: undefined });
   });
 

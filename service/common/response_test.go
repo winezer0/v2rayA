@@ -62,3 +62,29 @@ func TestResponseError(t *testing.T) {
 		})
 	}
 }
+
+func TestResponseUsesHTTPAuthenticationStatuses(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	tests := []struct {
+		name string
+		code Code
+		want int
+	}{
+		{name: "unauthorized", code: UNAUTHORIZED, want: http.StatusUnauthorized},
+		{name: "forbidden", code: FORBIDDEN, want: http.StatusForbidden},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(recorder)
+			ctx.Request = httptest.NewRequest(http.MethodGet, "/", nil)
+			Response(ctx, tt.code, Coded(tt.name, errors.New(tt.name), nil))
+			if recorder.Code != tt.want {
+				t.Fatalf("status = %d, want %d", recorder.Code, tt.want)
+			}
+			if recorder.Header().Get("WWW-Authenticate") != "" {
+				t.Fatal("application session response unexpectedly started a Basic challenge")
+			}
+		})
+	}
+}

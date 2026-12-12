@@ -23,7 +23,7 @@ func TestLoginTokenSuppliesIdentity(t *testing.T) {
 	r.Use(jwt.JWTAuth(false))
 	r.GET("/", func(c *gin.Context) { c.String(http.StatusOK, c.GetString("Name")) })
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("X-Session-Token", token)
 	response := httptest.NewRecorder()
 	r.ServeHTTP(response, req)
 	if response.Code != http.StatusOK || response.Body.String() != "claim-test" {

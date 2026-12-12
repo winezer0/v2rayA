@@ -225,10 +225,11 @@ func Run() error {
 	}
 	corsConfig.AllowWebSockets = true
 	corsConfig.AllowCredentials = true
-	corsConfig.AddAllowHeaders("Authorization", common.RequestIdHeader)
-	corsConfig.AddExposeHeaders("Content-Disposition")
+	corsConfig.AddAllowHeaders("Authorization", "X-Session-Token", common.RequestIdHeader)
+	corsConfig.AddExposeHeaders("Content-Disposition", "WWW-Authenticate")
 	engine.Use(cors.New(corsConfig))
 	app := conf.GetEnvironmentConfig()
+	engine.Use(httpBasicAuth(app.BasicAuthEnable, app.BasicAuthUsername, app.BasicAuthPassword))
 	root := engine.Group(app.BaseUrl)
 	noAuth := root.Group("api",
 		nocache,
@@ -256,6 +257,8 @@ func Run() error {
 		reqCache.ReqCache,
 	)
 	{
+		auth.GET("session", controller.GetSession)
+		auth.POST("websocket-ticket", controller.PostWebSocketTicket)
 		auth.POST("import", controller.PostImport)
 		auth.GET("touch", controller.GetTouch)
 		auth.DELETE("touch", controller.DeleteTouch)
@@ -293,13 +296,13 @@ func Run() error {
 		auth.PUT("outboundConnections", controller.PutOutboundConnections)
 		auth.PUT("outboundSelection", controller.PutOutboundSelection)
 		auth.DELETE("outbound", controller.DeleteOutbound)
-		auth.GET("message", controller.WsMessage)
 		auth.GET("logger", controller.GetLogger)
 		auth.GET("domainsExcluded", controller.GetDomainsExcluded)
 		auth.GET("tproxyWhiteIpGroups", controller.GetTproxyWhiteIpGroups)
 		auth.PUT("domainsExcluded", controller.PutDomainsExcluded)
 		auth.PUT("tproxyWhiteIpGroups", controller.PutTproxyWhiteIpGroups)
 	}
+	root.GET("api/message", nocache, jwt.WebSocketTicketAuth(), controller.WsMessage)
 
 	ServeGUI(root)
 

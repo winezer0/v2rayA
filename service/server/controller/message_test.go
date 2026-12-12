@@ -4,36 +4,32 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"testing"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
 	"github.com/v2rayA/v2rayA/pkg/server/jwt"
 )
 
-func TestWebSocketUsesStandardJWTAuthentication(t *testing.T) {
+func TestWebSocketUsesOneTimeSessionTicket(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer listener.Close()
-	duration := time.Hour
-	token, err := jwt.MakeJWT(map[string]string{"uname": "websocket-user"}, &duration)
+	ticket, err := jwt.IssueWebSocketTicket()
 	if err != nil {
 		t.Fatal(err)
 	}
 	router := gin.New()
-	router.Use(jwt.JWTAuth(false))
-	router.GET("/api/message", WsMessage)
+	router.GET("/api/message", jwt.WebSocketTicketAuth(), WsMessage)
 	server := httptest.NewUnstartedServer(router)
 	server.Listener = listener
 	server.Start()
 	defer server.Close()
 
-	wsURL := "ws" + server.URL[len("http"):] + "/api/message?Authorization=" + url.QueryEscape(token)
+	wsURL := "ws" + server.URL[len("http"):] + "/api/message?ticket=" + ticket
 	header := http.Header{"Origin": []string{server.URL}}
 	conn, response, err := websocket.DefaultDialer.Dial(wsURL, header)
 	if err != nil {
@@ -44,7 +40,16 @@ func TestWebSocketUsesStandardJWTAuthentication(t *testing.T) {
 	}
 	_ = conn.Close()
 
-	request := httptest.NewRequest(http.MethodGet, "/api/message", nil)
+	replayURL := "ws" + server.URL[len("http"):] + "/api/message?ticket=" + ticket
+	_, replayResponse, err := websocket.DefaultDialer.Dial(replayURL, header)
+	if err == nil {
+		t.Fatal("replayed websocket ticket was accepted")
+	}
+	if replayResponse == nil || replayResponse.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("replay response = %#v, want HTTP %d", replayResponse, http.StatusUnauthorized)
+	}
+
+	request := httptest.NewRequest(http.MethodGet, "/api/message?Authorization=ignored", nil)
 	request.Host = listener.Addr().String()
 	request.RemoteAddr = "192.0.2.10:40000"
 	request.Header.Set("Upgrade", "websocket")

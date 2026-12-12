@@ -36,6 +36,8 @@ export async function resetSession(
   change: SessionChange = {},
   pinia: Pinia | undefined = getActivePinia(),
 ): Promise<void> {
+  const app = useAppStore(pinia);
+  app.setAuthState("checking");
   // 1. what the session started
   for (const fn of [...teardowns]) fn();
   teardowns.clear();
@@ -49,7 +51,6 @@ export async function resetSession(
   // the dialogs' result handlers run before the next session starts
   await new Promise((r) => setTimeout(r, 0));
   // 4. the stores, then the facts that identify the next session
-  const app = useAppStore(pinia);
   app.$reset();
   if (change.backendAddress !== undefined)
     app.setBackendAddress(change.backendAddress);

@@ -26,6 +26,8 @@ import {
   deleteV2ray,
   getAccount,
   getOutbounds,
+  getSession,
+  getWebSocketTicket,
   getVersion,
   postV2ray,
   getTouch,
@@ -151,6 +153,7 @@ async function askForLogin() {
     try {
       const { hasAnyAccounts, localAuthAvailable } = await getAccount();
       if (session !== currentSession()) return;
+      store.setAuthState("anonymous");
       openDialog(
         LoginDialog,
         { first: !hasAnyAccounts, localAuthAvailable },
@@ -159,6 +162,7 @@ async function askForLogin() {
       return;
     } catch (err) {
       if (session !== currentSession()) return;
+      if (err instanceof ApiError && err.status === 401) return;
       const transient =
         err instanceof ApiError &&
         (err.kind === "network" || err.kind === "timeout");
@@ -253,9 +257,19 @@ async function startSession() {
   sessionSerial.value++;
   applyTitle();
   if (!store.loggedIn) {
+    store.setAuthState("checking");
     await askForLogin();
     return;
   }
+  const session = currentSession();
+  try {
+    await getSession();
+  } catch {
+    // the 401 hook resets an invalid session; network failures keep the gate closed
+    return;
+  }
+  if (session !== currentSession()) return;
+  store.setAuthState("authenticated");
   void announceVersion().catch(() => {
     // the client hooks announce an unreachable backend
   });
@@ -269,6 +283,7 @@ async function startSession() {
       // an expired token: the 401 hook resets the session
     });
   const socket = createMessageSocket({
+    requestTicket: async () => (await getWebSocketTicket()).ticket,
     onMessage,
     // messages are not replayed: every open re-syncs the state
     onOpen: () => void pageRef.value?.sync?.(),
@@ -406,142 +421,156 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", openHash));
 
 <template>
   <v-app>
-    <NavDrawer v-if="expanded && !folded" @fold="folded = true" />
-    <NavRail
-      v-else-if="!compact"
-      :foldable="expanded"
-      @unfold="folded = false"
-    />
+    <template v-if="store.authState === 'authenticated'">
+      <NavDrawer v-if="expanded && !folded" @fold="folded = true" />
+      <NavRail
+        v-else-if="!compact"
+        :foldable="expanded"
+        @unfold="folded = false"
+      />
 
-    <v-app-bar
-      v-if="!expanded"
-      :height="64"
-      color="surface"
-      scroll-behavior="elevate"
-    >
-      <template v-if="compact" #prepend>
-        <img :src="logo" alt="v2rayA" class="bar__logo ms-2" />
-      </template>
-      <v-app-bar-title class="md3-title-large" :class="{ bar__brand: compact }">
-        {{ compact ? "v2rayA" : pageTitle }}
-      </v-app-bar-title>
-      <v-btn
-        :color="statusColor"
-        variant="tonal"
-        :prepend-icon="mdiPower"
-        height="40"
-        class="text-none"
-        :class="compact ? 'me-1' : 'me-2'"
-        :disabled="toggling"
-        @mouseenter="hovering = true"
-        @mouseleave="hovering = false"
-        @click="toggleRunning"
+      <v-app-bar
+        v-if="!expanded"
+        :height="64"
+        color="surface"
+        scroll-behavior="elevate"
       >
-        <!-- every label the button can show is laid out in the same cell, so
+        <template v-if="compact" #prepend>
+          <img :src="logo" alt="v2rayA" class="bar__logo ms-2" />
+        </template>
+        <v-app-bar-title
+          class="md3-title-large"
+          :class="{ bar__brand: compact }"
+        >
+          {{ compact ? "v2rayA" : pageTitle }}
+        </v-app-bar-title>
+        <v-btn
+          :color="statusColor"
+          variant="tonal"
+          :prepend-icon="mdiPower"
+          height="40"
+          class="text-none"
+          :class="compact ? 'me-1' : 'me-2'"
+          :disabled="toggling"
+          @mouseenter="hovering = true"
+          @mouseleave="hovering = false"
+          @click="toggleRunning"
+        >
+          <!-- every label the button can show is laid out in the same cell, so
              the width is the widest of them and the buttons beside it do not
              move when 就绪 becomes 正在运行 or the hover text takes over -->
-        <span class="bar__status">
-          <span
-            v-for="label in statusLabels"
-            :key="label"
-            :class="{ 'bar__status-label--hidden': label !== statusText }"
-            >{{ label }}</span
-          >
-        </span>
-      </v-btn>
-      <template #append>
-        <ShellMenus v-if="!compact" variant="icons" />
-        <v-menu v-else v-model="barMenu" :close-on-content-click="false">
-          <template #activator="{ props: menu }">
-            <v-btn
-              v-bind="menu"
-              :icon="mdiDotsVertical"
-              variant="text"
-              class="me-1"
-              :aria-label="t('common.menu')"
-            />
-          </template>
-          <v-list density="compact" min-width="240" class="pa-2">
-            <v-list-item
-              :prepend-icon="mdiBookOpenPageVariantOutline"
-              :title="t('common.docs')"
-              :active="store.view === 'docs'"
-              rounded="xl"
-              @click="
-                store.view = 'docs';
-                barMenu = false;
-              "
-            />
-            <ShellMenus variant="list" />
-          </v-list>
-        </v-menu>
-      </template>
-    </v-app-bar>
-
-    <NavBar v-if="compact" />
-
-    <v-main>
-      <div class="page">
-        <div v-if="expanded" class="page__header">
-          <h1 class="md3-headline-medium page__title">{{ pageTitle }}</h1>
-          <div class="d-flex align-center ga-2">
-            <v-btn
-              :color="statusColor"
-              variant="tonal"
-              :prepend-icon="mdiPower"
-              class="text-none"
-              :disabled="toggling"
-              @mouseenter="hovering = true"
-              @mouseleave="hovering = false"
-              @click="toggleRunning"
+          <span class="bar__status">
+            <span
+              v-for="label in statusLabels"
+              :key="label"
+              :class="{ 'bar__status-label--hidden': label !== statusText }"
+              >{{ label }}</span
             >
-              {{ statusText }}
-            </v-btn>
-            <ShellMenus variant="icons" />
+          </span>
+        </v-btn>
+        <template #append>
+          <ShellMenus v-if="!compact" variant="icons" />
+          <v-menu v-else v-model="barMenu" :close-on-content-click="false">
+            <template #activator="{ props: menu }">
+              <v-btn
+                v-bind="menu"
+                :icon="mdiDotsVertical"
+                variant="text"
+                class="me-1"
+                :aria-label="t('common.menu')"
+              />
+            </template>
+            <v-list density="compact" min-width="240" class="pa-2">
+              <v-list-item
+                :prepend-icon="mdiBookOpenPageVariantOutline"
+                :title="t('common.docs')"
+                :active="store.view === 'docs'"
+                rounded="xl"
+                @click="
+                  store.view = 'docs';
+                  barMenu = false;
+                "
+              />
+              <ShellMenus variant="list" />
+            </v-list>
+          </v-menu>
+        </template>
+      </v-app-bar>
+
+      <NavBar v-if="compact" />
+
+      <v-main>
+        <div class="page">
+          <div v-if="expanded" class="page__header">
+            <h1 class="md3-headline-medium page__title">{{ pageTitle }}</h1>
+            <div class="d-flex align-center ga-2">
+              <v-btn
+                :color="statusColor"
+                variant="tonal"
+                :prepend-icon="mdiPower"
+                class="text-none"
+                :disabled="toggling"
+                @mouseenter="hovering = true"
+                @mouseleave="hovering = false"
+                @click="toggleRunning"
+              >
+                {{ statusText }}
+              </v-btn>
+              <ShellMenus variant="icons" />
+            </div>
+          </div>
+          <BannerHost />
+          <div
+            class="page__body"
+            :class="{
+              'page__body--wide': [
+                'dashboard',
+                'proxies',
+                'subscriptions',
+              ].includes(store.view),
+            }"
+          >
+            <DashboardView
+              v-if="store.view === 'dashboard'"
+              ref="pageRef"
+              :key="sessionSerial"
+            />
+            <ProxiesView
+              v-else-if="store.view === 'proxies'"
+              ref="pageRef"
+              :key="sessionSerial"
+            />
+            <SubscriptionsView
+              v-else-if="store.view === 'subscriptions'"
+              ref="pageRef"
+              :key="sessionSerial"
+            />
+            <SettingsView
+              v-else-if="store.view === 'settings'"
+              ref="pageRef"
+              :key="sessionSerial"
+            />
+            <LogsView
+              v-else-if="store.view === 'logs'"
+              ref="pageRef"
+              :key="sessionSerial"
+            />
+            <DocsView v-else-if="store.view === 'docs'" :key="sessionSerial" />
+            <AboutView
+              v-else-if="store.view === 'about'"
+              ref="pageRef"
+              :key="sessionSerial"
+            />
           </div>
         </div>
+      </v-main>
+    </template>
+
+    <v-main v-else>
+      <div class="page">
         <BannerHost />
-        <div
-          class="page__body"
-          :class="{
-            'page__body--wide': [
-              'dashboard',
-              'proxies',
-              'subscriptions',
-            ].includes(store.view),
-          }"
-        >
-          <DashboardView
-            v-if="store.view === 'dashboard'"
-            ref="pageRef"
-            :key="sessionSerial"
-          />
-          <ProxiesView
-            v-else-if="store.view === 'proxies'"
-            ref="pageRef"
-            :key="sessionSerial"
-          />
-          <SubscriptionsView
-            v-else-if="store.view === 'subscriptions'"
-            ref="pageRef"
-            :key="sessionSerial"
-          />
-          <SettingsView
-            v-else-if="store.view === 'settings'"
-            ref="pageRef"
-            :key="sessionSerial"
-          />
-          <LogsView
-            v-else-if="store.view === 'logs'"
-            ref="pageRef"
-            :key="sessionSerial"
-          />
-          <DocsView v-else-if="store.view === 'docs'" :key="sessionSerial" />
-          <AboutView
-            v-else-if="store.view === 'about'"
-            ref="pageRef"
-            :key="sessionSerial"
-          />
+        <div v-if="store.authState === 'checking'" class="auth-checking">
+          <v-progress-circular indeterminate color="primary" />
         </div>
       </div>
     </v-main>
@@ -555,6 +584,11 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", openHash));
 <style scoped>
 .bar__status {
   display: inline-grid;
+}
+.auth-checking {
+  display: grid;
+  min-height: 60vh;
+  place-items: center;
 }
 .bar__status > span {
   grid-area: 1 / 1;
