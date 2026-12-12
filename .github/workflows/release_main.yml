@@ -14,5 +14,4 @@ jobs:
     with:
       tag: ${{ inputs.tag }}
       prerelease: false
-      publish_downstream: true
     secrets: inherit
