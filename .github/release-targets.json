@@ -1,0 +1,55 @@
+{
+  "full": {
+    "binaries": {
+      "include": [
+        { "goos": "linux", "goarch": "amd64", "CGO_ENABLED": 0 },
+        { "goos": "linux", "goarch": "arm64", "CGO_ENABLED": 0 },
+        { "goos": "linux", "goarch": "386", "CGO_ENABLED": 0 },
+        { "goos": "linux", "goarch": "riscv64", "CGO_ENABLED": 0 },
+        {
+          "goos": "linux",
+          "goarch": "loong64",
+          "CGO_ENABLED": 1,
+          "CC": "zig cc -target loongarch64-linux-musl",
+          "EXTRA_LDFLAGS": "-linkmode=external -extldflags '-static -Wl,--strip-debug'"
+        },
+        { "goos": "linux", "goarch": "arm", "goarm": "7", "CGO_ENABLED": 0 },
+        { "goos": "windows", "goarch": "amd64", "CGO_ENABLED": 0 },
+        { "goos": "windows", "goarch": "arm64", "CGO_ENABLED": 0 },
+        { "goos": "darwin", "goarch": "amd64", "CGO_ENABLED": 0 },
+        { "goos": "darwin", "goarch": "arm64", "CGO_ENABLED": 0 },
+        { "goos": "freebsd", "goarch": "amd64", "CGO_ENABLED": 0 },
+        { "goos": "freebsd", "goarch": "arm64", "CGO_ENABLED": 0 },
+        { "goos": "openbsd", "goarch": "amd64", "CGO_ENABLED": 0 },
+        { "goos": "openbsd", "goarch": "arm64", "CGO_ENABLED": 0 }
+      ]
+    },
+    "linux_packages": {
+      "include": [
+        { "goos": "linux", "goarch": "amd64" },
+        { "goos": "linux", "goarch": "arm64" },
+        { "goos": "linux", "goarch": "386" },
+        { "goos": "linux", "goarch": "riscv64" },
+        { "goos": "linux", "goarch": "loong64" },
+        { "goos": "linux", "goarch": "arm", "goarm": "7" }
+      ]
+    },
+    "windows_arches": ["x64", "arm64"],
+    "build_installers": true,
+    "build_packages": true
+  },
+  "lite": {
+    "binaries": {
+      "include": [
+        { "goos": "linux", "goarch": "amd64", "CGO_ENABLED": 0 },
+        { "goos": "windows", "goarch": "amd64", "CGO_ENABLED": 0 }
+      ]
+    },
+    "linux_packages": {
+      "include": [{ "goos": "linux", "goarch": "amd64" }]
+    },
+    "windows_arches": ["x64"],
+    "build_installers": false,
+    "build_packages": false
+  }
+}

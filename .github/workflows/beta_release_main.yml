@@ -9,6 +9,11 @@ on:
       tag:
         type: string
         required: true
+      lite:
+        description: "Publish only Windows x64 and Linux x64 portable archives"
+        type: boolean
+        required: true
+        default: true
 
 permissions:
   contents: write
@@ -19,4 +24,5 @@ jobs:
     with:
       tag: ${{ inputs.tag || github.ref_name }}
       prerelease: true
+      lite: ${{ github.event_name == 'push' || inputs.lite }}
     secrets: inherit

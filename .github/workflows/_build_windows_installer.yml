@@ -7,6 +7,14 @@ on:
         description: "Version string for the installer"
         type: string
         required: true
+      architectures:
+        description: "JSON list of Windows architectures to package"
+        type: string
+        default: '["x64","arm64"]'
+      build_installers:
+        description: "Whether to also build Windows installers"
+        type: boolean
+        default: true
 
 jobs:
   Build_Windows_Installer:
@@ -18,21 +26,25 @@ jobs:
         with:
           fetch-depth: 0
       - name: Download Artifact Windows x64
+        if: contains(fromJSON(inputs.architectures), 'x64')
         uses: actions/download-artifact@v8
         with:
           name: v2raya_windows_x64_${{ inputs.version }}.exe
           path: D:\Downloads
       - name: Download Core Artifact Windows x64
+        if: contains(fromJSON(inputs.architectures), 'x64')
         uses: actions/download-artifact@v8
         with:
           name: v2raya_core_windows_x64_${{ inputs.version }}.exe
           path: D:\Downloads
       - name: Download Artifact Windows arm64
+        if: contains(fromJSON(inputs.architectures), 'arm64')
         uses: actions/download-artifact@v8
         with:
           name: v2raya_windows_arm64_${{ inputs.version }}.exe
           path: D:\Downloads
       - name: Download Core Artifact Windows arm64
+        if: contains(fromJSON(inputs.architectures), 'arm64')
         uses: actions/download-artifact@v8
         with:
           name: v2raya_core_windows_arm64_${{ inputs.version }}.exe
@@ -54,60 +66,65 @@ jobs:
           }
           Expand-Archive -Path "D:\wintun.zip" -DestinationPath "D:\wintun"
       - name: Install Inno Setup
+        if: inputs.build_installers
         shell: pwsh
         run: |
           choco install innosetup -y
-      - name: Build Windows Installer
+      - name: Stage Windows Payloads
         shell: pwsh
+        env:
+          WINDOWS_ARCHES: ${{ inputs.architectures }}
+          BUILD_INSTALLERS: ${{ inputs.build_installers }}
         run: |
-          ## Create Destination Directory
           $CurrentDir = Get-Location
-          New-Item -ItemType Directory -Path "D:\v2raya-x64compatible-windows\data"
-          New-Item -ItemType Directory -Path "D:\v2raya-x64compatible-windows\bin"
-          New-Item -ItemType Directory -Path "D:\v2raya-arm64-windows\data"
-          New-Item -ItemType Directory -Path "D:\v2raya-arm64-windows\bin"
-          ## Copy v2rayA to Destination Directory
-          Copy-Item -Path D:\Downloads\v2raya_windows_arm64_${{ inputs.version }}.exe -Destination D:\v2raya-arm64-windows\bin\v2raya.exe
-          Copy-Item -Path D:\Downloads\v2raya_windows_x64_${{ inputs.version }}.exe -Destination D:\v2raya-x64compatible-windows\bin\v2raya.exe
-          Copy-Item -Path D:\Downloads\v2raya_core_windows_arm64_${{ inputs.version }}.exe -Destination D:\v2raya-arm64-windows\bin\v2raya_core.exe
-          Copy-Item -Path D:\Downloads\v2raya_core_windows_x64_${{ inputs.version }}.exe -Destination D:\v2raya-x64compatible-windows\bin\v2raya_core.exe
-          Copy-Item -Path ".\install\windows-inno\v2raya.ico" -Destination "D:\v2raya.ico"
-          ## Copy the Wintun driver next to the core, one DLL per architecture
-          Copy-Item -Path "D:\wintun\wintun\bin\amd64\wintun.dll" -Destination "D:\v2raya-x64compatible-windows\bin\wintun.dll"
-          Copy-Item -Path "D:\wintun\wintun\bin\arm64\wintun.dll" -Destination "D:\v2raya-arm64-windows\bin\wintun.dll"
-          ## Download DAT files directly from Loyalsoldier release
+          $architectures = @($env:WINDOWS_ARCHES | ConvertFrom-Json)
+          $buildInstallers = $env:BUILD_INSTALLERS -eq "true"
           $DatBaseUrl = "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download"
           $DatFiles = @("geoip.dat", "geosite.dat")
           foreach ($DatFile in $DatFiles) {
             Invoke-WebRequest "$DatBaseUrl/$DatFile" -OutFile "D:\$DatFile"
-            Copy-Item -Path "D:\$DatFile" -Destination "D:\v2raya-x64compatible-windows\data\$DatFile"
-            Copy-Item -Path "D:\$DatFile" -Destination "D:\v2raya-arm64-windows\data\$DatFile"
           }
-          ## Keep legacy alias for compatibility
-          Copy-Item -Path "D:\geosite.dat" -Destination "D:\v2raya-x64compatible-windows\data\LoyalsoldierSite.dat"
-          Copy-Item -Path "D:\geosite.dat" -Destination "D:\v2raya-arm64-windows\data\LoyalsoldierSite.dat"
-          Copy-Item -Path ".\LICENSE" -Destination "D:\LICENSE.txt"
-          Copy-Item -Path ".\install\windows-inno\ChineseSimplified.isl" -Destination "D:\ChineseSimplified.isl"
-          ## Set Version
-          $((Get-Content -Path .\install\windows-inno\windows.iss).replace("TheRealVersion", "${{ inputs.version }}")).Replace("TheRealArch", "x64compatible") | Out-File "D:\windows_x86_64.iss"
-          $((Get-Content -Path .\install\windows-inno\windows.iss).replace("TheRealVersion", "${{ inputs.version }}")).Replace("TheRealArch", "arm64") | Out-File "D:\windows_arm64.iss"
-          ## Build Installer
-          Set-Location -Path "D:\"
-          & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' "D:\windows_x86_64.iss"
-          & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' "D:\windows_arm64.iss"
-          ## Rename to Friendly Name
-          cd $CurrentDir
-          Copy-Item -Path D:\installer_windows_inno_x64compatible.exe -Destination $CurrentDir\installer_windows_inno_x64_${{ inputs.version }}.exe
-          Copy-Item -Path D:\installer_windows_inno_arm64.exe -Destination $CurrentDir\installer_windows_inno_arm64_${{ inputs.version }}.exe
+          foreach ($arch in $architectures) {
+            $folderArch = if ($arch -eq "x64") { "x64compatible" } else { $arch }
+            $wintunArch = if ($arch -eq "x64") { "amd64" } else { $arch }
+            $payloadDir = "D:\v2raya-$folderArch-windows"
+            New-Item -ItemType Directory -Path "$payloadDir\data", "$payloadDir\bin" -Force | Out-Null
+            Copy-Item -Path "D:\Downloads\v2raya_windows_${arch}_${{ inputs.version }}.exe" -Destination "$payloadDir\bin\v2raya.exe"
+            Copy-Item -Path "D:\Downloads\v2raya_core_windows_${arch}_${{ inputs.version }}.exe" -Destination "$payloadDir\bin\v2raya_core.exe"
+            Copy-Item -Path "D:\wintun\wintun\bin\$wintunArch\wintun.dll" -Destination "$payloadDir\bin\wintun.dll"
+            foreach ($DatFile in $DatFiles) {
+              Copy-Item -Path "D:\$DatFile" -Destination "$payloadDir\data\$DatFile"
+            }
+            Copy-Item -Path "D:\geosite.dat" -Destination "$payloadDir\data\LoyalsoldierSite.dat"
+
+            if ($buildInstallers) {
+              Copy-Item -Path ".\install\windows-inno\v2raya.ico" -Destination "D:\v2raya.ico"
+              Copy-Item -Path ".\install\windows-inno\ChineseSimplified.isl" -Destination "D:\ChineseSimplified.isl"
+              $issPath = "D:\windows_$folderArch.iss"
+              $iss = (Get-Content -Raw -Path .\install\windows-inno\windows.iss).Replace("TheRealVersion", "${{ inputs.version }}").Replace("TheRealArch", $folderArch)
+              $iss | Out-File $issPath
+              Push-Location -Path "D:\"
+              try {
+                & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' $issPath
+                if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed for $arch" }
+              } finally {
+                Pop-Location
+              }
+              Copy-Item -Path "D:\installer_windows_inno_$folderArch.exe" -Destination "$CurrentDir\installer_windows_inno_${arch}_${{ inputs.version }}.exe"
+            }
+          }
       - name: Build Portable Windows Archives
         shell: pwsh
+        env:
+          WINDOWS_ARCHES: ${{ inputs.architectures }}
         run: |
           $version = "${{ inputs.version }}"
           $readme = "install\portable\README.md"
-          $targets = @(
-            @{ Arch = "x64"; Source = "D:\v2raya-x64compatible-windows" },
-            @{ Arch = "arm64"; Source = "D:\v2raya-arm64-windows" }
-          )
+          $architectures = @($env:WINDOWS_ARCHES | ConvertFrom-Json)
+          $targets = @($architectures | ForEach-Object {
+            $folderArch = if ($_ -eq "x64") { "x64compatible" } else { $_ }
+            @{ Arch = $_; Source = "D:\v2raya-$folderArch-windows" }
+          })
           foreach ($target in $targets) {
             $archiveName = "v2raya_portable_windows_$($target.Arch)_$version.zip"
             $portableDirName = "v2raya_portable_windows_$($target.Arch)_$version"
@@ -125,22 +142,26 @@ jobs:
             Compress-Archive -Path "$portableDir\*" -DestinationPath $archiveName -Force
           }
       - name: Upload Portable Windows x64
+        if: contains(fromJSON(inputs.architectures), 'x64')
         uses: actions/upload-artifact@v7
         with:
           name: v2raya_portable_windows_x64_${{ inputs.version }}.zip
           path: v2raya_portable_windows_x64_${{ inputs.version }}.zip
       - name: Upload Portable Windows arm64
+        if: contains(fromJSON(inputs.architectures), 'arm64')
         uses: actions/upload-artifact@v7
         with:
           name: v2raya_portable_windows_arm64_${{ inputs.version }}.zip
           path: v2raya_portable_windows_arm64_${{ inputs.version }}.zip
       - name: Upload x64 Build
+        if: inputs.build_installers && contains(fromJSON(inputs.architectures), 'x64')
         uses: actions/upload-artifact@v7
         with:
           name: installer_windows_inno_x64_${{ inputs.version }}.exe
           path: |
             installer_windows_inno_x64_${{ inputs.version }}.exe
       - name: Upload arm64 Build
+        if: inputs.build_installers && contains(fromJSON(inputs.architectures), 'arm64')
         uses: actions/upload-artifact@v7
         with:
           name: installer_windows_inno_arm64_${{ inputs.version }}.exe

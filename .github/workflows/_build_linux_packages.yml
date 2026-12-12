@@ -7,20 +7,29 @@ on:
         description: "Version string for the packages"
         type: string
         required: true
+      target_matrix:
+        description: "JSON matrix; defaults to all supported Linux architectures"
+        type: string
+        default: >-
+          {"include":[
+            {"goos":"linux","goarch":"amd64"},
+            {"goos":"linux","goarch":"arm64"},
+            {"goos":"linux","goarch":"386"},
+            {"goos":"linux","goarch":"riscv64"},
+            {"goos":"linux","goarch":"loong64"},
+            {"goos":"linux","goarch":"arm","goarm":"7"}
+          ]}
+      build_packages:
+        description: "Whether to build and upload distro packages"
+        type: boolean
+        default: true
 
 jobs:
   Build_Linux_Packages:
     name: ${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.goarm }}
     runs-on: ubuntu-latest
     strategy:
-      matrix:
-        goos: [linux]
-        goarch:
-          [amd64, arm64, 386, riscv64, loong64]
-        include:
-          - goos: linux
-            goarch: arm
-            goarm: 7
+      matrix: ${{ fromJSON(inputs.target_matrix) }}
     env:
       GOOS: ${{ matrix.goos }}
       GOARCH: ${{ matrix.goarch }}
@@ -60,6 +69,7 @@ jobs:
           mv geosite.dat geoip.dat v2ray-rules-dat/
           ls v2ray-rules-dat/
       - name: Download x64 Linux Build
+        if: inputs.build_packages
         uses: actions/download-artifact@v8
         with:
           name: v2raya_linux_x64_${{ inputs.version }}
@@ -67,7 +77,17 @@ jobs:
       - name: Show Artifacts
         run: |
           ls -l build/
+      - name: Stage Runtime Files
+        shell: bash
+        run: |
+          mkdir -p pkg packages
+          cp ./build/v2raya_${{ steps.get_filename.outputs.BUILD_NAME }}_${{ inputs.version }} pkg/v2raya
+          cp ./build/v2raya_core_${{ steps.get_filename.outputs.BUILD_NAME }}_${{ inputs.version }} pkg/v2raya_core
+          cp ./v2ray-rules-dat/geoip.dat ./v2ray-rules-dat/geosite.dat pkg/
+          chmod 755 pkg/v2raya pkg/v2raya_core
+          chmod 644 pkg/geoip.dat pkg/geosite.dat
       - name: Install nfpm
+        if: inputs.build_packages
         env:
           NFPM_VERSION: 2.48.0
         run: |
@@ -76,15 +96,10 @@ jobs:
           rm nfpm.tar.gz
           nfpm --version
       - name: Build Packages
+        if: inputs.build_packages
         run: |
           sudo chmod 755 ./test/v2raya_linux_x64_$VERSION
           ./test/v2raya_linux_x64_$VERSION --report config | sed '1,6d' | fold -s -w 78 | sed -E 's/^([^#].+)/# \1/' >> install/universal/v2raya.default
-          mkdir -p pkg packages
-          cp ./build/v2raya_${{ steps.get_filename.outputs.BUILD_NAME }}_${{ inputs.version }} pkg/v2raya
-          cp ./build/v2raya_core_${{ steps.get_filename.outputs.BUILD_NAME }}_${{ inputs.version }} pkg/v2raya_core
-          cp ./v2ray-rules-dat/geoip.dat ./v2ray-rules-dat/geosite.dat pkg/
-          chmod 755 pkg/v2raya pkg/v2raya_core
-          chmod 644 pkg/geoip.dat pkg/geosite.dat
           # dpkg and pacman reject a version that does not start with a digit,
           # so a development build such as unstable-20261114.r2341.eec29db8
           # becomes the pre-release 0.0.0-unstable.20261114.r2341.eec29db8,
@@ -116,9 +131,10 @@ jobs:
           done
           ls -l packages/
       - name: Set up QEMU
-        if: matrix.goarch != 'amd64' && matrix.goarch != '386'
+        if: inputs.build_packages && matrix.goarch != 'amd64' && matrix.goarch != '386'
         uses: docker/setup-qemu-action@v4
       - name: Test Packages
+        if: inputs.build_packages
         # A package can build and still not install: the 2.5.14 apk carried
         # "provides = v2raya", which apk reads as a second package conflicting
         # with v2raya itself. Each package is installed in a container of its
@@ -187,6 +203,7 @@ jobs:
           name: v2raya_portable_linux_${{ steps.get_filename.outputs.FRIENDLY_ARCH }}_${{ inputs.version }}.tar.gz
           path: v2raya_portable_linux_${{ steps.get_filename.outputs.FRIENDLY_ARCH }}_${{ inputs.version }}.tar.gz
       - name: Upload Arch Linux Package
+        if: inputs.build_packages
         uses: actions/upload-artifact@v7
         with:
           if-no-files-found: ignore
@@ -194,18 +211,21 @@ jobs:
           path: |
             packages/installer_archlinux_${{ steps.get_filename.outputs.FRIENDLY_ARCH }}_${{ inputs.version }}.pkg.tar.zst
       - name: Upload Red Hat Package
+        if: inputs.build_packages
         uses: actions/upload-artifact@v7
         with:
           name: installer_redhat_${{ steps.get_filename.outputs.FRIENDLY_ARCH }}_${{ inputs.version }}.rpm
           path: |
             packages/installer_redhat_${{ steps.get_filename.outputs.FRIENDLY_ARCH }}_${{ inputs.version }}.rpm
       - name: Upload Debian Package
+        if: inputs.build_packages
         uses: actions/upload-artifact@v7
         with:
           name: installer_debian_${{ steps.get_filename.outputs.FRIENDLY_ARCH }}_${{ inputs.version }}.deb
           path: |
             packages/installer_debian_${{ steps.get_filename.outputs.FRIENDLY_ARCH }}_${{ inputs.version }}.deb
       - name: Upload Alpine Package
+        if: inputs.build_packages
         uses: actions/upload-artifact@v7
         with:
           if-no-files-found: ignore

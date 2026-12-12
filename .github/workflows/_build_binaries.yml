@@ -7,6 +7,26 @@ on:
         description: "Version string for the build"
         type: string
         required: true
+      target_matrix:
+        description: "JSON matrix; defaults to every supported build target"
+        type: string
+        default: >-
+          {"include":[
+            {"goos":"linux","goarch":"amd64","CGO_ENABLED":0},
+            {"goos":"linux","goarch":"arm64","CGO_ENABLED":0},
+            {"goos":"linux","goarch":"386","CGO_ENABLED":0},
+            {"goos":"linux","goarch":"riscv64","CGO_ENABLED":0},
+            {"goos":"linux","goarch":"loong64","CGO_ENABLED":1,"CC":"zig cc -target loongarch64-linux-musl","EXTRA_LDFLAGS":"-linkmode=external -extldflags '-static -Wl,--strip-debug'"},
+            {"goos":"linux","goarch":"arm","goarm":"7","CGO_ENABLED":0},
+            {"goos":"windows","goarch":"amd64","CGO_ENABLED":0},
+            {"goos":"windows","goarch":"arm64","CGO_ENABLED":0},
+            {"goos":"darwin","goarch":"amd64","CGO_ENABLED":0},
+            {"goos":"darwin","goarch":"arm64","CGO_ENABLED":0},
+            {"goos":"freebsd","goarch":"amd64","CGO_ENABLED":0},
+            {"goos":"freebsd","goarch":"arm64","CGO_ENABLED":0},
+            {"goos":"openbsd","goarch":"amd64","CGO_ENABLED":0},
+            {"goos":"openbsd","goarch":"arm64","CGO_ENABLED":0}
+          ]}
 
 jobs:
   Build_v2rayA_Binaries:
@@ -15,29 +35,7 @@ jobs:
     name: ${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.goarm }}
     runs-on: ubuntu-latest
     strategy:
-      matrix:
-        include:
-          # Linux
-          - { goos: linux, goarch: amd64, CGO_ENABLED: 0 }
-          - { goos: linux, goarch: arm64, CGO_ENABLED: 0 }
-          # Linux, other architectures
-          - { goos: linux, goarch: "386", CGO_ENABLED: 0 }
-          - { goos: linux, goarch: riscv64, CGO_ENABLED: 0 }
-          - { goos: linux, goarch: loong64, CGO_ENABLED: 1, CC: "zig cc -target loongarch64-linux-musl", EXTRA_LDFLAGS: "-linkmode=external -extldflags '-static -Wl,--strip-debug'" }
-          # Linux armv7
-          - { goos: linux, goarch: arm, goarm: "7", CGO_ENABLED: 0 }
-          # Windows
-          - { goos: windows, goarch: amd64, CGO_ENABLED: 0 }
-          - { goos: windows, goarch: arm64, CGO_ENABLED: 0 }
-          # macOS
-          - { goos: darwin, goarch: amd64, CGO_ENABLED: 0 }
-          - { goos: darwin, goarch: arm64, CGO_ENABLED: 0 }
-          # FreeBSD (no TUN)
-          - { goos: freebsd, goarch: amd64, CGO_ENABLED: 0 }
-          - { goos: freebsd, goarch: arm64, CGO_ENABLED: 0 }
-          # OpenBSD (no TUN)
-          - { goos: openbsd, goarch: amd64, CGO_ENABLED: 0 }
-          - { goos: openbsd, goarch: arm64, CGO_ENABLED: 0 }
+      matrix: ${{ fromJSON(inputs.target_matrix) }}
     env:
       VERSION: ${{ inputs.version }}
       NAME: v2raya

@@ -9,12 +9,53 @@ on:
       prerelease:
         type: boolean
         required: true
+      lite:
+        description: "Publish only Windows x64 and Linux x64 portable archives"
+        type: boolean
+        required: true
 
 jobs:
   Build_v2rayA_Web:
     uses: ./.github/workflows/_build_web.yml
     with:
-      upload_archive: true
+      upload_archive: ${{ !inputs.lite }}
+
+  Resolve_Release_Targets:
+    runs-on: ubuntu-latest
+    outputs:
+      binary_matrix: ${{ steps.resolve.outputs.binary_matrix }}
+      linux_package_matrix: ${{ steps.resolve.outputs.linux_package_matrix }}
+      windows_arches: ${{ steps.resolve.outputs.windows_arches }}
+      build_installers: ${{ steps.resolve.outputs.build_installers }}
+      build_packages: ${{ steps.resolve.outputs.build_packages }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Resolve release target profile
+        id: resolve
+        env:
+          LITE: ${{ inputs.lite }}
+        run: |
+          profile=full
+          if [[ "$LITE" == "true" ]]; then
+            profile=lite
+          fi
+          config=.github/release-targets.json
+          binary_matrix=$(jq -ce ".${profile}.binaries" "$config")
+          linux_package_matrix=$(jq -ce ".${profile}.linux_packages" "$config")
+          windows_arches=$(jq -ce ".${profile}.windows_arches" "$config")
+          build_installers=$(jq -r ".${profile}.build_installers" "$config")
+          build_packages=$(jq -r ".${profile}.build_packages" "$config")
+          for flag in "$build_installers" "$build_packages"; do
+            if [[ "$flag" != true && "$flag" != false ]]; then
+              echo "Expected a boolean release target setting, got: $flag" >&2
+              exit 1
+            fi
+          done
+          echo "binary_matrix=$binary_matrix" >> "$GITHUB_OUTPUT"
+          echo "linux_package_matrix=$linux_package_matrix" >> "$GITHUB_OUTPUT"
+          echo "windows_arches=$windows_arches" >> "$GITHUB_OUTPUT"
+          echo "build_installers=$build_installers" >> "$GITHUB_OUTPUT"
+          echo "build_packages=$build_packages" >> "$GITHUB_OUTPUT"
 
   Compute_Version:
     runs-on: ubuntu-latest
@@ -35,23 +76,28 @@ jobs:
 
   Build_v2rayA_Binaries:
     name: Binaries
-    needs: [Build_v2rayA_Web, Compute_Version]
+    needs: [Build_v2rayA_Web, Compute_Version, Resolve_Release_Targets]
     uses: ./.github/workflows/_build_binaries.yml
     with:
       version: ${{ needs.Compute_Version.outputs.version }}
+      target_matrix: ${{ needs.Resolve_Release_Targets.outputs.binary_matrix }}
 
   Build_Windows_Installers:
-    needs: [Build_v2rayA_Binaries, Compute_Version]
+    needs: [Build_v2rayA_Binaries, Compute_Version, Resolve_Release_Targets]
     uses: ./.github/workflows/_build_windows_installer.yml
     with:
       version: ${{ needs.Compute_Version.outputs.version }}
+      architectures: ${{ needs.Resolve_Release_Targets.outputs.windows_arches }}
+      build_installers: ${{ needs.Resolve_Release_Targets.outputs.build_installers == 'true' }}
 
   Build_Linux_Packages:
     name: Packages
-    needs: [Build_v2rayA_Binaries, Compute_Version]
+    needs: [Build_v2rayA_Binaries, Compute_Version, Resolve_Release_Targets]
     uses: ./.github/workflows/_build_linux_packages.yml
     with:
       version: ${{ needs.Compute_Version.outputs.version }}
+      target_matrix: ${{ needs.Resolve_Release_Targets.outputs.linux_package_matrix }}
+      build_packages: ${{ needs.Resolve_Release_Targets.outputs.build_packages == 'true' }}
 
   GitHub_Release:
     runs-on: ubuntu-latest
@@ -66,17 +112,32 @@ jobs:
           path: builds/
       - name: Move Files to Release Directory
         shell: bash
+        env:
+          LITE: ${{ inputs.lite }}
         run: |
           mkdir -p release
-          for file in $(ls builds | grep -E "^installer|^v2raya"); do
-            mv builds/$file/$file release/
+          if [[ "$LITE" == "true" ]]; then
+            pattern='^v2raya_portable_(windows_x64|linux_x64)_'
+          else
+            pattern='^installer|^v2raya'
+          fi
+          mapfile -t artifact_dirs < <(find builds -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep -E "$pattern" || true)
+          if (( ${#artifact_dirs[@]} == 0 )); then
+            echo "No build artifacts matched the selected release profile ($pattern)." >&2
+            exit 1
+          fi
+          for file in "${artifact_dirs[@]}"; do
+            mv "builds/$file/$file" release/
           done
-          mv builds/web.tar.gz/web.tar.gz release/
+          if [[ "$LITE" != "true" ]]; then
+            mv builds/web.tar.gz/web.tar.gz release/
+          fi
           for file in $(ls release); do
             sha256sum release/$file | awk '{print $1}' > release/$file.sha256.txt
           done
           ls -l release/
       - name: Compress Web Files
+        if: ${{ !inputs.lite }}
         shell: pwsh
         run: |
           Compress-Archive -Path ./builds/web/* -DestinationPath ./web.zip

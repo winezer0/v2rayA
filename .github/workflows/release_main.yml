@@ -7,6 +7,11 @@ on:
         type: string
         description: "The tag to release"
         required: true
+      lite:
+        description: "Publish only Windows x64 and Linux x64 portable archives"
+        type: boolean
+        required: true
+        default: true
 
 jobs:
   release:
@@ -14,4 +19,5 @@ jobs:
     with:
       tag: ${{ inputs.tag }}
       prerelease: false
+      lite: ${{ inputs.lite }}
     secrets: inherit
