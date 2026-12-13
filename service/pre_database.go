@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/v2rayA/v2rayA/kernel/v2ray/asset"
 	"github.com/v2rayA/v2rayA/kernel/v2ray/asset/dat"
 	"github.com/v2rayA/v2rayA/kernel/v2ray/where"
+	"github.com/v2rayA/v2rayA/pkg/server/tlsserver"
 	"github.com/v2rayA/v2rayA/pkg/util/log"
 	"github.com/v2rayA/v2rayA/server/service"
 
@@ -157,7 +159,8 @@ func initConfigure() {
 		if !asset.DoesV2rayAssetExist("geoip.dat") || !asset.DoesV2rayAssetExist("geosite.dat") {
 			log.Alert("downloading missing geoip.dat and geosite.dat")
 			var l net.Listener
-			if l, err = net.Listen("tcp", conf.GetEnvironmentConfig().Address); err != nil {
+			app := conf.GetEnvironmentConfig()
+			if l, err = net.Listen("tcp", app.Address); err != nil {
 				log.Fatal("net.Listen: %v", err)
 			}
 			e := gin.New()
@@ -167,7 +170,18 @@ func initConfigure() {
 				c.Header("Expires", "0")
 				c.String(200, "Downloading missing geoip.dat and geosite.dat; refresh the page later.")
 			})
-			go e.RunListener(l)
+			temporaryServer := &http.Server{Handler: e}
+			go func() {
+				serveErr := tlsserver.Serve(temporaryServer, l, tlsserver.Options{
+					Enabled:   app.HTTPS,
+					ConfigDir: app.Config,
+					CertFile:  app.TLSCertFile,
+					KeyFile:   app.TLSKeyFile,
+				})
+				if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) && !errors.Is(serveErr, net.ErrClosed) {
+					log.Warn("temporary asset download listener: %v", serveErr)
+				}
+			}()
 			if !asset.DoesV2rayAssetExist("geoip.dat") {
 				err := dat.UpdateLocalGeoIP()
 				if err != nil {
@@ -180,8 +194,8 @@ func initConfigure() {
 					log.Fatal("UpdateLocalGeoSite: %v", err)
 				}
 			}
-			if l != nil {
-				l.Close()
+			if err := temporaryServer.Close(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				log.Warn("close temporary asset download listener: %v", err)
 			}
 			log.Alert("geoip.dat and geosite.dat are ready")
 		}

@@ -33,3 +33,7 @@ HTTP Basic이 꺼져 있어도 로그인 화면을 표시하기 위해 정적 �
 | 규칙 데이터(`geoip.dat`, `geosite.dat`) | `--v2ray-assetsdir`. 지정하지 않으면 XDG 데이터 디렉터리(`/usr/share/v2raya`, `/usr/local/share/v2raya`, `~/.local/share/v2raya`)를 검색하며, 다운로드한 파일은 사용자 데이터 디렉터리에 저장. Windows에서는 설치 프로그램의 `data` 디렉터리 또는 설정 디렉터리 |
 | 코어                                    | `--v2ray-bin`. 기본값은 `v2raya`와 같은 디렉터리 또는 `PATH`에 지정된 디렉터리에 있는 `v2raya_core`                                                                                                                                                             |
 | 로그                                    | `--log-file` 또는 `V2RAYA_LOG_FILE`, 없으면 콘솔. Linux 시스템 유닛은 `/var/log/v2raya/v2raya.log`, 사용자 유닛은 `~/.local/state/v2raya/v2raya.log`, Windows 설치 프로그램은 `%TEMP%\v2raya.log` 사용                                                          |
+
+## 웹 인터페이스 HTTPS
+
+HTTPS는 기본적으로 꺼져 있습니다. `--https` 또는 `V2RAYA_HTTPS=true`로 켤 수 있습니다. 웹 인터페이스, API, WebSocket은 같은 TCP 포트에서 HTTPS로 제공되며, HTTP 리디렉션용 포트를 따로 열지 않습니다. 인증서 경로를 지정하지 않으면 v2rayA가 `<config>/tls/`에 자체 서명 인증서를 만들고 이후에도 재사용합니다. 사용자 인증서를 쓰려면 `--tls-cert-file`과 `--tls-key-file`을 모두 지정하세요. PEM 형식의 자체 서명 인증서도 허용됩니다. 인증서 경로는 `--https`와 함께 사용해야 하며 HTTPS와 `--socket`은 함께 설정할 수 없습니다. 자동 인증서에는 `localhost`, 루프백 주소와 로컬 네트워크 인터페이스 IP가 포함됩니다. 브라우저는 기본적으로 이 인증서를 신뢰하지 않습니다. 인증서에 포함되지 않은 공용 도메인이나 IP로 접속하려면 해당 이름에 맞는 인증서를 설정하세요. HTTPS를 끄면 기본 HTTP 동작을 유지합니다.

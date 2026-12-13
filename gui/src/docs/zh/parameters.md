@@ -33,3 +33,7 @@
 | 规则数据（`geoip.dat`、`geosite.dat`） | `--v2ray-assetsdir`；未指定时按 XDG 数据目录查找（`/usr/share/v2raya`、`/usr/local/share/v2raya`、`~/.local/share/v2raya`），下载的文件放入用户的数据目录；Windows 为安装程序的 `data` 目录或配置目录 |
 | 内核                                   | `--v2ray-bin`；默认为 `v2raya` 同目录或 `PATH` 中的 `v2raya_core`                                                                                                                                     |
 | 日志                                   | `--log-file` 或 `V2RAYA_LOG_FILE`，未指定时输出到控制台；Linux 系统单元使用 `/var/log/v2raya/v2raya.log`，用户单元使用 `~/.local/state/v2raya/v2raya.log`，Windows 安装程序使用 `%TEMP%\v2raya.log`   |
+
+## 管理界面的 HTTPS
+
+HTTPS 默认关闭。使用 `--https` 或 `V2RAYA_HTTPS=true` 启用后，网页界面、API 和 WebSocket 都通过同一个 TCP 端口提供 HTTPS；v2rayA 不会另开 HTTP 端口做跳转。未指定证书路径时，v2rayA 会在 `<配置目录>/tls/` 中自动生成并复用自签名证书。使用自定义证书时，同时设置 `--tls-cert-file` 和 `--tls-key-file`；接受 PEM 格式的自签名证书。证书路径必须与 `--https` 一起使用，HTTPS 不能与 `--socket` 同时配置。自动生成的证书包含 `localhost`、回环地址和本机网卡 IP。浏览器默认不信任该证书；访问证书未覆盖的公网域名或 IP 时请配置匹配的自定义证书。关闭 HTTPS 时仍使用 HTTP。

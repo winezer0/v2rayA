@@ -22,6 +22,7 @@ import (
 	"github.com/v2rayA/v2rayA/db/configure"
 	"github.com/v2rayA/v2rayA/pkg/server/jwt"
 	"github.com/v2rayA/v2rayA/pkg/server/reqCache"
+	"github.com/v2rayA/v2rayA/pkg/server/tlsserver"
 	"github.com/v2rayA/v2rayA/pkg/util/log"
 	"github.com/v2rayA/v2rayA/server/controller"
 	"github.com/vearutop/statigz"
@@ -328,7 +329,7 @@ func Run() error {
 			return fmt.Errorf("router: failed to listen on %v: %w", addr, err)
 		}
 	}
-	logListenerAddress(l)
+	logListenerAddress(l, app.HTTPS)
 
 	srv := newHTTPServer(engine)
 	httpServerMu.Lock()
@@ -340,7 +341,12 @@ func Run() error {
 		httpServerMu.Unlock()
 	}()
 
-	err = srv.Serve(l)
+	err = tlsserver.Serve(srv, l, tlsserver.Options{
+		Enabled:   app.HTTPS,
+		ConfigDir: app.Config,
+		CertFile:  app.TLSCertFile,
+		KeyFile:   app.TLSKeyFile,
+	})
 	if err == http.ErrServerClosed {
 		return nil
 	}
@@ -371,12 +377,24 @@ func printRunningAt(address string) {
 	log.Alert("v2rayA is listening at %v", address)
 }
 
-func logListenerAddress(listener net.Listener) {
+func listenerURL(listener net.Listener, https bool) string {
+	scheme := "http"
+	if https {
+		scheme = "https"
+	}
+	return scheme + "://" + listener.Addr().String()
+}
+
+func logListenerAddress(listener net.Listener, https bool) {
 	if listener.Addr().Network() == "unix" {
 		printRunningAt("unix:" + listener.Addr().String())
 		return
 	}
-	printRunningAt("http://" + listener.Addr().String())
+	scheme := "http"
+	if https {
+		scheme = "https"
+	}
+	printRunningAt(listenerURL(listener, https))
 	tcpAddr, ok := listener.Addr().(*net.TCPAddr)
 	if !ok || !tcpAddr.IP.IsUnspecified() {
 		return
@@ -387,7 +405,7 @@ func logListenerAddress(listener net.Listener) {
 	}
 	for _, addr := range addrs {
 		if ipnet, ok := addr.(*net.IPNet); ok {
-			printRunningAt("http://" + net.JoinHostPort(ipnet.IP.String(), fmt.Sprint(tcpAddr.Port)))
+			printRunningAt(scheme + "://" + net.JoinHostPort(ipnet.IP.String(), fmt.Sprint(tcpAddr.Port)))
 		}
 	}
 }

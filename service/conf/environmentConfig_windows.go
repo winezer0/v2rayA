@@ -46,6 +46,8 @@ func expandWindowsEnv(s string) string {
 // expandPlatformConfigPaths 展开 Params 中所有路径字段里的 Windows %VAR% 环境变量
 func expandPlatformConfigPaths(p *Params) {
 	p.Config = expandWindowsEnv(p.Config)
+	p.TLSCertFile = expandWindowsEnv(p.TLSCertFile)
+	p.TLSKeyFile = expandWindowsEnv(p.TLSKeyFile)
 	p.V2rayBin = expandWindowsEnv(p.V2rayBin)
 	p.V2rayConfigDirectory = expandWindowsEnv(p.V2rayConfigDirectory)
 	p.V2rayAssetsDirectory = expandWindowsEnv(p.V2rayAssetsDirectory)

@@ -14,6 +14,9 @@ V2RAYA_OPTS=""
 # -a, --address string             Listening address (default "0.0.0.0:2017")
 #     --socket string              Unix socket path for listening
 #     --baseurl string             Base URL path prefix (default "/")
+#     --https                      Serve the web interface and API over HTTPS on the listening TCP port.
+#     --tls-cert-file string       TLS certificate PEM file; requires --https and --tls-key-file.
+#     --tls-key-file string        TLS private key PEM file; requires --https and --tls-cert-file.
 #     --local-auth-bypass          Same-origin local login from 127.0.0.1; forces the listener to 127.0.0.1.
 # -b, --v2ray-bin string           Path of the v2raya_core executable. Found next to v2raya or in PATH when empty.
 # -c, --config string              v2rayA configuration directory

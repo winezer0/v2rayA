@@ -18,6 +18,9 @@ type Params struct {
 	Address              string `id:"address" short:"a" default:"0.0.0.0:2017" desc:"Listening address"`
 	Socket               string `id:"socket" desc:"Unix socket path for listening"`
 	BaseUrl              string `id:"baseurl" default:"/" desc:"Base URL path prefix"`
+	HTTPS                bool   `id:"https" default:"false" desc:"Serve the web interface and API over HTTPS on the listening TCP port."`
+	TLSCertFile          string `id:"tls-cert-file" desc:"TLS certificate PEM file. Requires --https and --tls-key-file; self-signed certificates are accepted."`
+	TLSKeyFile           string `id:"tls-key-file" desc:"TLS private key PEM file. Requires --https and --tls-cert-file."`
 	LocalAuthBypass      bool   `id:"local-auth-bypass" default:"false" desc:"Allow password-free login from a same-origin browser connected from 127.0.0.1; forces the listener to 127.0.0.1."`
 	BasicAuthEnable      bool   `id:"basic-auth-enable" default:"false" desc:"Require HTTP Basic authentication before serving the web interface and API."`
 	BasicAuthUsername    string `id:"basic-auth-username" desc:"HTTP Basic authentication username." ignore:"1"`
@@ -134,6 +137,9 @@ func initFunc() {
 	if err = validateBasicAuthConfig(&params); err != nil {
 		log.Fatal("invalid HTTP Basic authentication configuration: %v", err)
 	}
+	if err = validateTLSConfig(&params); err != nil {
+		log.Fatal("invalid HTTPS configuration: %v", err)
+	}
 	if changed {
 		log.Warn("local auth bypass is enabled; changed listening address from %q to %q", configuredAddress, params.Address)
 	}
@@ -151,6 +157,21 @@ func initFunc() {
 	if params.CoreStartupTimeout <= 0 {
 		log.Fatal("invalid CoreStartupTimeout: %d seconds. It must be a positive integer greater than 0.", params.CoreStartupTimeout)
 	}
+}
+
+func validateTLSConfig(params *Params) error {
+	certConfigured := params.TLSCertFile != ""
+	keyConfigured := params.TLSKeyFile != ""
+	if certConfigured != keyConfigured {
+		return fmt.Errorf("--tls-cert-file and --tls-key-file must be configured together")
+	}
+	if certConfigured && !params.HTTPS {
+		return fmt.Errorf("--tls-cert-file and --tls-key-file require --https")
+	}
+	if params.HTTPS && params.Socket != "" {
+		return fmt.Errorf("--https cannot be combined with --socket")
+	}
+	return nil
 }
 
 var once sync.Once
