@@ -53,33 +53,63 @@ func TestCustomInboundLANBindingIsPerInboundAndIndependentOfPortSharing(t *testi
 	}
 }
 
-func TestCustomSocksAndHTTPWithoutCredentialsStayOnLoopback(t *testing.T) {
+func TestCustomSocksAndHTTPRequireCompleteCredentialsForLAN(t *testing.T) {
 	previous := configure.GetCustomInbounds()
 	t.Cleanup(func() {
 		if err := configure.SetCustomInbounds(previous); err != nil {
 			t.Errorf("restore custom inbounds: %v", err)
 		}
 	})
-	items := []configure.CustomInbound{
-		{Tag: "legacy-socks", Protocol: "socks", Port: 28405, AllowLANConn: true},
-		{Tag: "legacy-http", Protocol: "http", Port: 28406, AllowLANConn: true, Username: "partial-user"},
+	tests := []struct {
+		name     string
+		protocol string
+		username string
+		password string
+		wantAuth bool
+	}{
+		{name: "socks-no-credentials", protocol: "socks"},
+		{name: "socks-username-only", protocol: "socks", username: "partial-user"},
+		{name: "socks-password-only", protocol: "socks", password: "partial-password"},
+		{name: "socks-complete-credentials", protocol: "socks", username: "socks-user", password: "socks-password", wantAuth: true},
+		{name: "http-no-credentials", protocol: "http"},
+		{name: "http-username-only", protocol: "http", username: "partial-user"},
+		{name: "http-password-only", protocol: "http", password: "partial-password"},
+		{name: "http-complete-credentials", protocol: "http", username: "http-user", password: "http-password", wantAuth: true},
+	}
+	items := make([]configure.CustomInbound, 0, len(tests))
+	for i, tt := range tests {
+		items = append(items, configure.CustomInbound{
+			Tag: tt.name, Protocol: tt.protocol, Port: 28405 + i,
+			Username: tt.username, Password: tt.password, AllowLANConn: true,
+		})
 	}
 	if err := configure.SetCustomInbounds(items); err != nil {
 		t.Fatal(err)
 	}
 	setting := configure.NewSetting()
+	setting.PortSharing = true
 	tmpl := baseTemplate(t, setting)
 	if err := tmpl.setInbound(setting); err != nil {
 		t.Fatal(err)
 	}
-	for _, item := range items {
-		inbound := findCustomInbound(t, tmpl, item.Tag)
-		if inbound.Listen != "127.0.0.1" {
-			t.Errorf("legacy inbound %q listens on %q without complete credentials", item.Tag, inbound.Listen)
-		}
-		if inbound.Settings != nil && (inbound.Settings.Auth == "password" || len(inbound.Settings.Accounts) != 0) {
-			t.Errorf("legacy inbound %q retained incomplete credentials: %+v", item.Tag, inbound.Settings)
-		}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			inbound := findCustomInbound(t, tmpl, tt.name)
+			wantListen := "127.0.0.1"
+			if tt.wantAuth {
+				wantListen = "0.0.0.0"
+			}
+			if inbound.Listen != wantListen {
+				t.Errorf("listen = %q, want %q", inbound.Listen, wantListen)
+			}
+			if tt.wantAuth {
+				if inbound.Settings == nil || inbound.Settings.Auth != "password" || len(inbound.Settings.Accounts) != 1 || inbound.Settings.Accounts[0] != (coreObj.Account{User: tt.username, Pass: tt.password}) {
+					t.Errorf("authentication = %+v, want complete credentials", inbound.Settings)
+				}
+			} else if inbound.Settings != nil && (inbound.Settings.Auth == "password" || len(inbound.Settings.Accounts) != 0) {
+				t.Errorf("incomplete credentials were retained: %+v", inbound.Settings)
+			}
+		})
 	}
 }
 
