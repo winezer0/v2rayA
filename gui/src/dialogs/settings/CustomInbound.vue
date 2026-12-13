@@ -365,14 +365,6 @@ function generatePassword() {
       >
         {{ t("customInbound.vmessClientHint") }}
       </v-alert>
-      <v-alert
-        type="info"
-        variant="tonal"
-        density="compact"
-        class="md3-body-small"
-      >
-        {{ t("customInbound.hint") }}
-      </v-alert>
     </v-card-text>
     <v-card-actions class="px-6 pb-4">
       <v-spacer />

@@ -341,7 +341,6 @@ export default {
     apiServices: "활성화된 API 서비스",
     saveFailed: "포트 설정 저장 실패: {message}",
     messages: [
-      "서비스 주소 기본값 0.0.0.0:2017은 환경 변수 <code>V2RAYA_ADDRESS</code>와 명령줄 인자 <code>--address</code>로 변경할 수 있습니다.",
       "<code>--network host</code> 대신 포트 매핑으로 v2raya Docker 컨테이너를 시작했다면 이 방식으로 포트를 다시 매핑할 수 있습니다.",
       "Docker 모드에서는 포트 사용 여부를 판단할 수 없습니다. 직접 확인하세요.",
       "0은 해당 포트를 닫는다는 뜻입니다.",

@@ -56,9 +56,9 @@ const fields = [
 const messages = computed(() =>
   [
     ...(store.docker
-      ? [t("customAddressPort.messages.1"), t("customAddressPort.messages.2")]
-      : [t("customAddressPort.messages.0")]),
-    t("customAddressPort.messages.3"),
+      ? [t("customAddressPort.messages.0"), t("customAddressPort.messages.1")]
+      : []),
+    t("customAddressPort.messages.2"),
   ].map((message) => message.replace(/<[^>]*>/g, "")),
 );
 

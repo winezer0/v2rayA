@@ -347,7 +347,6 @@ export default {
     apiServices: "Serviços de API ativados",
     saveFailed: "Falha ao salvar as configurações de portas: {message}",
     messages: [
-      "O endereço padrão do serviço, 0.0.0.0:2017, pode ser alterado definindo a variável de ambiente <code>V2RAYA_ADDRESS</code> e o argumento de comando <code>--address</code>.",
       "Se você iniciar o contêiner Docker do v2rayA com mapeamento de portas em vez de <code>--network host</code>, poderá remapear as portas desta forma.",
       "Não é possível verificar a ocupação das portas no modo Docker. Confirme por conta própria.",
       "Zero significa fechar esta porta.",
