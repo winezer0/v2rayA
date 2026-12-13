@@ -260,7 +260,7 @@ export default {
     tproxyExcludedInterfacesPlaceholder: "docker*, veth*, wg*, ppp*",
     tunAutoRoute: "Auto Route",
     ipForwardOn: "IP Forward",
-    portSharingOn: "Allow LAN connections",
+    portSharingOn: "Allow listening on all network interfaces",
     concurrency: "Concurrency",
     inboundSniffing: "Sniffing",
     tunExcludeProcesses: "TUN Excluded Processes",
@@ -297,13 +297,13 @@ export default {
       ipForwardOn:
         "Allows the system to forward IP traffic between network interfaces. Enable this only when using this machine as a gateway for other devices with transparent proxy. It is usually unnecessary for proxying traffic on this machine or exposing SOCKS/HTTP proxy ports.",
       portSharingOn:
-        "Controls whether built-in proxy, DNS, and transparent-proxy listeners accept LAN connections. Built-in SOCKS5/HTTP inbounds accept LAN connections only when valid username/password authentication is enabled; otherwise they stay on loopback. Each custom inbound has its own LAN listener setting.",
+        "Controls whether built-in proxy, DNS, and transparent-proxy listeners accept connections on all network interfaces. Built-in SOCKS5/HTTP inbounds accept connections from other interfaces only when valid username/password authentication is enabled; otherwise they stay on loopback. Each custom inbound has its own all-interface listening option.",
       routeOnly:
         "When enabled, sniffed domains or IPs are used only for routing and do not replace the connection's destination address.",
       gfwlist:
         "Based on modified time of file which sometimes is after latest version online.",
       transparentProxy:
-        "If transparent proxy is on, all TCP traffic passes through v2rayA without extra configuration. To provide proxy service to other computers or Docker using this machine as a gateway, enable Allow LAN connections in Local Basic Inbound.",
+        "If transparent proxy is on, all TCP traffic passes through v2rayA without extra configuration. To provide proxy service to other computers or Docker using this machine as a gateway, enable Allow listening on all network interfaces in Local Basic Inbound.",
       transparentType:
         "★tproxy: supports UDP, but not docker. ★redirect: friendly for docker, but does not support UDP; when DNS interception is on, it also uses local port 53 for DNS anti-pollution. ★tun: the core opens a TUN device and takes the default route; works on Linux, Windows and macOS, supports UDP, excludes v2rayA and the core by itself and lets you exclude other processes by name. On Windows and macOS, applications that query a LAN resolver directly still bypass it.",
       tproxyExcludedInterfaces:
@@ -825,7 +825,7 @@ export default {
     udp: "Enable UDP",
     lanAuthRequired:
       "LAN access requires SOCKS/HTTP credentials; this legacy inbound stays on this device.",
-    allowLAN: "Allow LAN connections",
+    allowLAN: "Allow listening on all network interfaces",
     allowLocalHostAccess: "Allow access to this device",
     allowLocalHostAccessHint:
       "Let clients reach this device's loopback and network addresses. This may expose local services.",
@@ -853,9 +853,9 @@ export default {
     shareAddressHint:
       "Enter the address this device uses on the clients' network. IPv6 is supported.",
     shareListenerLAN:
-      "This inbound accepts LAN connections on all interfaces. Clients must still be able to reach the port through the network and firewall.",
+      "This inbound listens on all network interfaces and requires authentication for inbound clients. Clients must still be able to reach the port through the network and firewall.",
     shareLoopbackOnly:
-      "This inbound listens on 127.0.0.1 only. Remote devices cannot connect until LAN connections are enabled for this inbound.",
+      "This inbound listens on 127.0.0.1 only. Remote devices cannot connect until Allow listening on all network interfaces is enabled for this inbound.",
     shareRemarks: "Share name",
     sharePasswordWarning:
       "The share link contains the Shadowsocks password. Share it only with trusted clients.",

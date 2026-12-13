@@ -258,7 +258,7 @@ export default {
     tproxyExcludedInterfacesPlaceholder: "docker*, veth*, wg*, ppp*",
     tunAutoRoute: "자동 라우트",
     ipForwardOn: "IP 포워딩",
-    portSharingOn: "로컬 네트워크 연결 허용",
+    portSharingOn: "모든 네트워크 인터페이스에서 수신 허용",
     concurrency: "동시 실행 수",
     inboundSniffing: "인바운드 스니핑",
     tunExcludeProcesses: "TUN 제외 프로세스",
@@ -295,13 +295,13 @@ export default {
       ipForwardOn:
         "네트워크 인터페이스 간 IP 트래픽을 시스템이 전달하도록 허용합니다. 이 장치를 투명 프록시와 함께 다른 기기의 게이트웨이로 사용할 때만 켜세요. 이 장치의 트래픽을 프록시하거나 SOCKS/HTTP 포트를 제공하는 경우에는 보통 필요하지 않습니다.",
       portSharingOn:
-        "기본 제공 프록시, DNS 및 투명 프록시 리스너의 LAN 연결 허용 여부를 제어합니다. 기본 SOCKS5/HTTP 인바운드는 유효한 사용자 이름과 비밀번호 인증이 켜진 경우에만 LAN에서 수신하며, 그렇지 않으면 루프백에서만 수신합니다. 사용자 지정 인바운드마다 LAN 수신 설정이 따로 있습니다.",
+        "기본 프록시, DNS 및 투명 프록시 리스너가 모든 네트워크 인터페이스에서 연결을 받는지 제어합니다. 기본 SOCKS5/HTTP 인바운드는 유효한 사용자 이름과 비밀번호 인증이 켜진 경우에만 다른 인터페이스에서 연결을 받고, 그렇지 않으면 루프백에서만 수신합니다. 사용자 지정 인바운드마다 모든 인터페이스에서 수신할지 별도로 설정합니다.",
       routeOnly:
         "켜면 스니핑한 도메인 또는 IP를 라우팅 판단에만 사용하고 연결의 대상 주소는 바꾸지 않습니다.",
       gfwlist:
         "파일의 수정 시각을 기준으로 하므로 온라인 최신 버전보다 이후일 수 있습니다.",
       transparentProxy:
-        "투명 프록시를 켜면 추가 설정 없이 모든 TCP 트래픽이 v2rayA를 통과합니다. 다른 컴퓨터와 Docker에 게이트웨이로 프록시를 제공하려면 로컬 기본 인바운드에서 '로컬 네트워크 연결 허용'을 켜세요.",
+        "투명 프록시를 켜면 추가 설정 없이 모든 TCP 트래픽이 v2rayA를 통과합니다. 다른 컴퓨터와 Docker에 게이트웨이로 프록시를 제공하려면 로컬 기본 인바운드에서 '모든 네트워크 인터페이스에서 수신 허용'을 켜세요.",
       transparentType:
         "★tproxy: UDP를 지원하지만 Docker는 지원하지 않습니다. ★redirect: Docker에 적합하지만 UDP를 지원하지 않습니다. DNS 가로채기가 켜져 있을 때 DNS 오염 방지를 위해 로컬 포트 53을 사용합니다. ★tun: 코어가 TUN 장치를 열고 기본 라우트를 가져갑니다. Linux, Windows, macOS와 UDP를 지원하며 v2rayA와 코어를 자동으로 제외하고 다른 프로세스를 이름으로 제외할 수 있습니다. Windows와 macOS에서는 LAN DNS에 직접 질의하는 애플리케이션이 여전히 우회합니다.",
       tproxyExcludedInterfaces:
@@ -816,7 +816,7 @@ export default {
     udp: "UDP 사용",
     lanAuthRequired:
       "LAN 접근에는 SOCKS/HTTP 인증 정보가 필요합니다. 이 레거시 인바운드는 이 장치에서만 수신합니다.",
-    allowLAN: "LAN 연결 허용",
+    allowLAN: "모든 네트워크 인터페이스에서 수신 허용",
     allowLocalHostAccess: "이 장치에 접근 허용",
     allowLocalHostAccessHint:
       "클라이언트가 이 장치의 루프백 및 네트워크 주소에 접근합니다. 로컬 서비스가 노출될 수 있습니다.",
@@ -844,9 +844,9 @@ export default {
     shareAddressHint:
       "클라이언트가 있는 네트워크에서 이 장치에 접속할 때 사용할 주소를 입력하세요. IPv6를 지원합니다.",
     shareListenerLAN:
-      "이 인바운드는 모든 인터페이스에서 LAN 연결을 받습니다. 클라이언트가 네트워크와 방화벽을 통해 포트에 접근할 수 있어야 합니다.",
+      "이 인바운드는 모든 네트워크 인터페이스에서 수신하며 인바운드 인증이 필요합니다. 클라이언트가 네트워크와 방화벽을 통해 포트에 접근할 수 있어야 합니다.",
     shareLoopbackOnly:
-      "이 인바운드는 127.0.0.1에서만 수신합니다. LAN 연결을 켜기 전에는 다른 장치가 접속할 수 없습니다.",
+      "이 인바운드는 127.0.0.1에서만 수신합니다. 이 인바운드에서 '모든 네트워크 인터페이스에서 수신 허용'을 켜기 전에는 다른 장치가 접속할 수 없습니다.",
     shareRemarks: "공유 이름",
     sharePasswordWarning:
       "공유 링크에 Shadowsocks 비밀번호가 포함됩니다. 신뢰할 수 있는 클라이언트와만 공유하세요.",

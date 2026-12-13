@@ -263,7 +263,7 @@ export default {
     tproxyExcludedInterfacesPlaceholder: "docker*, veth*, wg*, ppp*",
     tunAutoRoute: "Rota automática",
     ipForwardOn: "Encaminhamento de IP",
-    portSharingOn: "Permitir conexões pela rede local",
+    portSharingOn: "Permitir escuta em todas as interfaces de rede",
     concurrency: "Concorrência",
     inboundSniffing: "Inspeção de tráfego",
     tunExcludeProcesses: "Processos excluídos do TUN",
@@ -303,13 +303,13 @@ export default {
       ipForwardOn:
         "Permite que o sistema encaminhe tráfego IP entre interfaces de rede. Ative somente ao usar esta máquina como gateway para outros dispositivos junto com o proxy transparente. Geralmente não é necessário para usar o proxy nesta máquina ou disponibilizar portas SOCKS/HTTP.",
       portSharingOn:
-        "Controla se os listeners integrados de proxy, DNS e proxy transparente aceitam conexões pela rede local. Os inbounds SOCKS5/HTTP integrados só escutam pela LAN quando a autenticação válida por usuário e senha está ativada; caso contrário, permanecem no loopback. Cada entrada personalizada tem sua própria configuração de escuta na rede local.",
+        "Controla se os listeners integrados de proxy, DNS e proxy transparente aceitam conexões em todas as interfaces de rede. Os inbounds SOCKS5/HTTP integrados só aceitam conexões por outras interfaces quando a autenticação válida por usuário e senha está ativada; caso contrário, permanecem no loopback. Cada entrada personalizada tem sua própria opção para escutar em todas as interfaces.",
       routeOnly:
         "Quando ativado, os domínios ou IPs detectados são usados apenas para o roteamento e não substituem o endereço de destino da conexão.",
       gfwlist:
         "Baseia-se na data de modificação do arquivo, que às vezes é posterior à versão mais recente online.",
       transparentProxy:
-        "Com o proxy transparente ativado, nenhuma configuração extra é necessária e todo o tráfego TCP passará pelo v2rayA. Para fornecer proxy a outros computadores e ao Docker pelo gateway, ative Permitir conexões pela rede local em Entrada básica local.",
+        "Com o proxy transparente ativado, nenhuma configuração extra é necessária e todo o tráfego TCP passará pelo v2rayA. Para fornecer proxy a outros computadores e ao Docker pelo gateway, ative Permitir escuta em todas as interfaces de rede em Entrada básica local.",
       transparentType:
         "★tproxy: suporta UDP, mas não Docker. ★redirect: compatível com Docker, mas não suporta UDP; quando a interceptação de DNS está ativada, também precisa ocupar a porta local 53 para evitar a poluição do DNS. ★tun: o núcleo abre um dispositivo TUN e assume a rota padrão; funciona em Linux, Windows e macOS, suporta UDP, exclui o v2rayA e o núcleo automaticamente e permite excluir outros processos pelo nome. No Windows e no macOS, aplicativos que consultam diretamente um resolvedor da rede local ainda o ignoram.",
       tproxyExcludedInterfaces:
@@ -834,7 +834,7 @@ export default {
     udp: "Ativar UDP",
     lanAuthRequired:
       "O acesso pela LAN exige credenciais SOCKS/HTTP; esta entrada legada permanece limitada a este dispositivo.",
-    allowLAN: "Permitir conexões da rede local",
+    allowLAN: "Permitir escuta em todas as interfaces de rede",
     allowLocalHostAccess: "Permitir acesso a este dispositivo",
     allowLocalHostAccessHint:
       "Permite que clientes acessem os endereços de loopback e de rede deste dispositivo. Isso pode expor serviços locais.",
@@ -862,9 +862,9 @@ export default {
     shareAddressHint:
       "Informe o endereço usado pelos clientes na rede para acessar este dispositivo. IPv6 é compatível.",
     shareListenerLAN:
-      "Esta entrada aceita conexões da rede local em todas as interfaces. Os clientes ainda precisam alcançar a porta pela rede e pelo firewall.",
+      "Esta entrada escuta em todas as interfaces de rede e exige autenticação de entrada. Os clientes ainda precisam alcançar a porta pela rede e pelo firewall.",
     shareLoopbackOnly:
-      "Esta entrada escuta somente em 127.0.0.1. Outros dispositivos não conseguirão conectar até que o acesso pela LAN seja ativado.",
+      "Esta entrada escuta somente em 127.0.0.1. Outros dispositivos não conseguirão conectar até ativar Permitir escuta em todas as interfaces de rede para esta entrada.",
     shareRemarks: "Nome do compartilhamento",
     sharePasswordWarning:
       "O link contém a senha do Shadowsocks. Compartilhe apenas com clientes confiáveis.",

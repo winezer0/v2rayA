@@ -148,10 +148,14 @@ describe("settings list", () => {
 
     expect(settingTitles(proxy)).toContain("Transparent Proxy/System Proxy");
     expect(settingTitles(proxy)).toContain("IP Forward");
-    expect(settingTitles(proxy)).not.toContain("Allow LAN connections");
+    expect(settingTitles(proxy)).not.toContain(
+      "Allow listening on all network interfaces",
+    );
     expect(settingTitles(proxy)).not.toContain("Allow access to this device");
     expect(settingTitles(proxy)).not.toContain("Ports and authentication");
-    expect(settingTitles(localBasicInbound)).toContain("Allow LAN connections");
+    expect(settingTitles(localBasicInbound)).toContain(
+      "Allow listening on all network interfaces",
+    );
     expect(settingTitles(localBasicInbound)).toContain(
       "Allow access to this device",
     );
@@ -189,7 +193,7 @@ describe("settings list", () => {
       .setValue("48");
     await wrapper.get('input[aria-label="Concurrency"]').setValue("16");
     // Built-in inbound controls share the settings page's save action.
-    await toggle("Allow LAN connections", true);
+    await toggle("Allow listening on all network interfaces", true);
     await toggle("Allow access to this device", false);
     await choose("Transparent Proxy/System Proxy", "Off");
     expect(
@@ -297,7 +301,7 @@ describe("settings list", () => {
       dialog.findAllComponents({ name: "VSelect" })[0].props("modelValue"),
     ).toBe("service");
     closeAllDialogs();
-    await toggle("Allow LAN connections", true);
+    await toggle("Allow listening on all network interfaces", true);
     await wrapper.get('button[type="submit"]').trigger("click");
     await flushPromises();
     // a stale mode here would put back the decision the dialog has moved
