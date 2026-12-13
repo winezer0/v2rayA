@@ -260,7 +260,7 @@ export default {
     tproxyExcludedInterfacesPlaceholder: "docker*, veth*, wg*, ppp*",
     tunAutoRoute: "Auto Route",
     ipForwardOn: "IP Forward",
-    portSharingOn: "Port Sharing",
+    portSharingOn: "Allow LAN connections",
     concurrency: "Concurrency",
     inboundSniffing: "Sniffing",
     tunExcludeProcesses: "TUN Excluded Processes",
@@ -296,12 +296,14 @@ export default {
         "Sniff inbound traffic. If it is not turned on, some traffic may not be diverted correctly.",
       ipForwardOn:
         "Allows the system to forward IP traffic between network interfaces. Enable this only when using this machine as a gateway for other devices with transparent proxy. It is usually unnecessary for proxying traffic on this machine or exposing SOCKS/HTTP proxy ports.",
+      portSharingOn:
+        "Controls whether built-in proxy, DNS, and transparent-proxy listeners accept LAN connections. Each custom inbound has its own LAN listener setting.",
       routeOnly:
         "When enabled, sniffed domains or IPs are used only for routing and do not replace the connection's destination address.",
       gfwlist:
         "Based on modified time of file which sometimes is after latest version online.",
       transparentProxy:
-        "If transparent proxy on, no extra configure needed and all TCP traffic will pass through the v2rayA. Providing proxy service to other computers and docker as the gateway should make option 'Share in LAN' on.",
+        "If transparent proxy is on, all TCP traffic passes through v2rayA without extra configuration. To provide proxy service to other computers or Docker using this machine as a gateway, enable Allow LAN connections in Local Basic Inbound.",
       transparentType:
         "★tproxy: supports UDP, but not docker. ★redirect: friendly for docker, but does not support UDP; when DNS interception is on, it also uses local port 53 for DNS anti-pollution. ★tun: the core opens a TUN device and takes the default route; works on Linux, Windows and macOS, supports UDP, excludes v2rayA and the core by itself and lets you exclude other processes by name. On Windows and macOS, applications that query a LAN resolver directly still bypass it.",
       tproxyExcludedInterfaces:
@@ -334,7 +336,8 @@ export default {
     authPassword: "Password",
     passwordKeepPlaceholder: "Leave blank to keep the saved password",
     clearSavedCredentials: "Remove saved username/password",
-    title: "Local Mixed Inbound",
+    title: "Local Basic Inbound",
+    portsAndAuth: "Ports and authentication",
     portSocks5: "Port of SOCKS5",
     portHttp: "Port of HTTP",
     portSocks5WithPac: "Port of SOCKS5(with Rule)",

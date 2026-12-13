@@ -6,6 +6,7 @@ import { VApp, VMain } from "vuetify/components";
 import {
   deleteCustomInbound,
   getCustomInbound,
+  getCustomInboundShareAddresses,
   getOutbounds,
   postCustomInbound,
 } from "@/api";
@@ -24,6 +25,7 @@ vi.mock("@/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api")>()),
   deleteCustomInbound: vi.fn(),
   getCustomInbound: vi.fn(),
+  getCustomInboundShareAddresses: vi.fn(),
   getOutbounds: vi.fn(),
   postCustomInbound: vi.fn(),
 }));
@@ -81,6 +83,9 @@ beforeEach(() => {
   closeAllDialogs();
   vi.mocked(getCustomInbound).mockResolvedValue({
     inbounds: [vmess, shadowsocks],
+  });
+  vi.mocked(getCustomInboundShareAddresses).mockResolvedValue({
+    addresses: [],
   });
   vi.mocked(getOutbounds).mockResolvedValue({ outbounds: ["proxy"] });
   vi.mocked(postCustomInbound).mockResolvedValue(undefined);

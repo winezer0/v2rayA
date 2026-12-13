@@ -33,6 +33,7 @@ const loaded: Setting = {
   transparentType: "tproxy",
   ipforward: true,
   portSharing: false,
+  allowLocalHostAccess: true,
   tproxyExcludedInterfaces: "docker*,veth*",
   tunAutoRoute: true,
   tunRouteShellType: "bash",
@@ -113,7 +114,7 @@ async function toggle(label: string, value: boolean) {
 }
 
 describe("settings list", () => {
-  test("places the custom inbound configuration card below proxy settings", async () => {
+  test("keeps built-in inbound controls in their own card before custom inbounds", async () => {
     await mountPage();
     const sections = wrapper.findAll(".v-list");
     const section = (title: string) =>
@@ -121,24 +122,48 @@ describe("settings list", () => {
         list.find(".v-list-subheader").text().includes(title),
       );
     const proxy = section("Proxy");
+    const localBasicInbound = section("Local Basic Inbound");
     const inboundConfig = section("Custom Inbound Configuration");
     const traffic = section("Traffic");
+    const core = section("Core");
     const more = section("More");
 
     const settingTitles = (list: typeof proxy) =>
       list?.findAll(".v-list-item-title").map((row) => row.text());
 
-    expect(settingTitles(proxy)).toContain("Local Mixed Inbound");
+    expect(settingTitles(proxy)).toContain("Transparent Proxy/System Proxy");
+    expect(settingTitles(proxy)).toContain("IP Forward");
+    expect(settingTitles(proxy)).not.toContain("Allow LAN connections");
+    expect(settingTitles(proxy)).not.toContain("Allow access to this device");
+    expect(settingTitles(proxy)).not.toContain("Ports and authentication");
+    expect(settingTitles(localBasicInbound)).toContain("Allow LAN connections");
+    expect(settingTitles(localBasicInbound)).toContain(
+      "Allow access to this device",
+    );
+    expect(settingTitles(localBasicInbound)).toContain(
+      "Ports and authentication",
+    );
     expect(settingTitles(proxy)).not.toContain("Additional Custom Inbounds");
     expect(settingTitles(inboundConfig)).toContain(
       "Additional Custom Inbounds",
     );
-    expect(sections.indexOf(inboundConfig!)).toBe(sections.indexOf(proxy!) + 1);
+    expect(sections.indexOf(localBasicInbound!)).toBe(
+      sections.indexOf(proxy!) + 1,
+    );
+    expect(sections.indexOf(inboundConfig!)).toBe(
+      sections.indexOf(localBasicInbound!) + 1,
+    );
     expect(sections.indexOf(traffic!)).toBe(
       sections.indexOf(inboundConfig!) + 1,
     );
-    expect(settingTitles(more)).not.toContain("Local Mixed Inbound");
+    expect(settingTitles(more)).not.toContain("Local Basic Inbound");
     expect(settingTitles(more)).not.toContain("Additional Custom Inbounds");
+    expect(settingTitles(core)).not.toContain("Log Level");
+    expect(settingTitles(more)).toContain("Log Level");
+    const coreTitles = settingTitles(core)!;
+    expect(coreTitles.indexOf("TCP Fast Open")).toBe(
+      coreTitles.indexOf("Multiplex") - 1,
+    );
   });
 
   test("edits settings through the list and preserves the save request contract", async () => {
@@ -148,8 +173,9 @@ describe("settings list", () => {
       .get('input[aria-label="Update GFWList Regularly (Unit: hour)"]')
       .setValue("48");
     await wrapper.get('input[aria-label="Concurrency"]').setValue("16");
-    // the dashboard's quick controls are here too, in the same form
-    await toggle("Port Sharing", true);
+    // Built-in inbound controls share the settings page's save action.
+    await toggle("Allow LAN connections", true);
+    await toggle("Allow access to this device", false);
     await choose("Transparent Proxy/System Proxy", "Off");
     expect(
       wrapper.find('input[aria-label="Excluded Interface Prefixes"]').exists(),
@@ -161,6 +187,7 @@ describe("settings list", () => {
         ...loaded,
         transparent: "close",
         portSharing: true,
+        allowLocalHostAccess: false,
         logLevel: "debug",
         pacAutoUpdateIntervalHour: 48,
         mux: 16,
@@ -255,7 +282,7 @@ describe("settings list", () => {
       dialog.findAllComponents({ name: "VSelect" })[0].props("modelValue"),
     ).toBe("service");
     closeAllDialogs();
-    await toggle("Port Sharing", true);
+    await toggle("Allow LAN connections", true);
     await wrapper.get('button[type="submit"]').trigger("click");
     await flushPromises();
     // a stale mode here would put back the decision the dialog has moved

@@ -333,7 +333,17 @@ defineExpose({ sync: () => settings.load() });
             hide-details
           />
         </SettingRow>
-        <SettingRow :title="t('setting.portSharingOn')">
+      </v-list>
+
+      <v-list class="mb-4" bg-color="surface-container-low" rounded="xl">
+        <v-list-subheader>
+          {{ t("customAddressPort.title") }}
+          <DocsLink section="inbounds" />
+        </v-list-subheader>
+        <SettingRow
+          :title="t('setting.portSharingOn')"
+          :hint="t('setting.messages.portSharingOn')"
+        >
           <v-switch
             v-model="form.portSharing"
             :aria-label="t('setting.portSharingOn')"
@@ -341,7 +351,18 @@ defineExpose({ sync: () => settings.load() });
           />
         </SettingRow>
         <SettingRow
-          :title="t('customAddressPort.title')"
+          :title="t('customAddressPort.allowLocalHostAccess')"
+          :hint="t('customAddressPort.allowLocalHostAccessHelp')"
+        >
+          <v-switch
+            v-model="form.allowLocalHostAccess"
+            :aria-label="t('customAddressPort.allowLocalHostAccess')"
+            hide-details
+          />
+        </SettingRow>
+        <SettingRow
+          :title="t('customAddressPort.portsAndAuth')"
+          :subtitle="t('operations.configure')"
           action
           @click="openPorts"
         />
@@ -433,17 +454,6 @@ defineExpose({ sync: () => settings.load() });
       <v-list class="mb-4" bg-color="surface-container-low" rounded="xl">
         <v-list-subheader>{{ t("setting.sections.core") }}</v-list-subheader>
         <SettingChoice
-          v-model="form.logLevel"
-          :title="t('setting.logLevel')"
-          :items="logLevels"
-        />
-        <SettingChoice
-          v-model="form.tcpFastOpen"
-          :title="t('setting.tcpFastOpen')"
-          :hint="t('setting.messages.tcpFastOpen')"
-          :items="onOffDefault"
-        />
-        <SettingChoice
           v-model="form.inboundSniffing"
           :title="t('setting.inboundSniffing')"
           :hint="t('setting.messages.inboundSniffing')"
@@ -469,6 +479,12 @@ defineExpose({ sync: () => settings.load() });
             />
           </div>
         </v-expand-transition>
+        <SettingChoice
+          v-model="form.tcpFastOpen"
+          :title="t('setting.tcpFastOpen')"
+          :hint="t('setting.messages.tcpFastOpen')"
+          :items="onOffDefault"
+        />
         <SettingRow :title="t('setting.mux')" :hint="t('setting.messages.mux')">
           <v-switch
             :model-value="form.muxOn === 'yes'"
@@ -498,6 +514,11 @@ defineExpose({ sync: () => settings.load() });
 
       <v-list bg-color="surface-container-low" rounded="xl">
         <v-list-subheader>{{ t("setting.sections.more") }}</v-list-subheader>
+        <SettingChoice
+          v-model="form.logLevel"
+          :title="t('setting.logLevel')"
+          :items="logLevels"
+        />
         <SettingRow
           :title="t('dns.title')"
           :subtitle="t('dns.colServer')"

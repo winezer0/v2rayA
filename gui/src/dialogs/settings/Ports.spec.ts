@@ -76,7 +76,7 @@ describe("the ports dialog", () => {
         .findAll(".v-alert")
         .map((alert) => alert.text())
         .join(" "),
-    ).toContain("V2RAYA_ADDRESS");
+    ).not.toContain("V2RAYA_ADDRESS");
   });
 
   test("keeps port fields unavailable when the current backend cannot load them", async () => {
@@ -90,7 +90,7 @@ describe("the ports dialog", () => {
     expect(noticeState.current?.text).toContain("unreachable");
   });
 
-  test("saves built-in access and authentication without reading the saved password", async () => {
+  test("saves authentication without exposing the saved password or local-access switch", async () => {
     api.getPorts.mockResolvedValue({
       ...structuredClone(loaded),
       allowLocalHostAccess: false,
@@ -103,6 +103,7 @@ describe("the ports dialog", () => {
     const w = mountWithApp(PortsDialog);
     await flushPromises();
 
+    expect(w.text()).not.toContain(en.customAddressPort.allowLocalHostAccess);
     expect(
       w.get<HTMLInputElement>('input[name="localAuthUsername"]').element.value,
     ).toBe("saved-user");
@@ -127,7 +128,6 @@ describe("the ports dialog", () => {
       socks5WithPac: 1080,
       httpWithPac: 20172,
       api: { port: 23456, services: ["LoggerService", "StatsService"] },
-      allowLocalHostAccess: true,
       localAuthentication: {
         enabled: true,
         username: "updated-user",

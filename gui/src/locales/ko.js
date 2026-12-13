@@ -258,7 +258,7 @@ export default {
     tproxyExcludedInterfacesPlaceholder: "docker*, veth*, wg*, ppp*",
     tunAutoRoute: "자동 라우트",
     ipForwardOn: "IP 포워딩",
-    portSharingOn: "포트 공유",
+    portSharingOn: "로컬 네트워크 연결 허용",
     concurrency: "동시 실행 수",
     inboundSniffing: "인바운드 스니핑",
     tunExcludeProcesses: "TUN 제외 프로세스",
@@ -294,12 +294,14 @@ export default {
         "인바운드 트래픽을 스니핑합니다. 활성화하지 않으면 일부 트래픽이 올바르게 분할되지 않을 수 있습니다.",
       ipForwardOn:
         "네트워크 인터페이스 간 IP 트래픽을 시스템이 전달하도록 허용합니다. 이 장치를 투명 프록시와 함께 다른 기기의 게이트웨이로 사용할 때만 켜세요. 이 장치의 트래픽을 프록시하거나 SOCKS/HTTP 포트를 제공하는 경우에는 보통 필요하지 않습니다.",
+      portSharingOn:
+        "기본 프록시, DNS 및 투명 프록시 수신기가 로컬 네트워크 연결을 받을지 제어합니다. 사용자 지정 인바운드는 각각 별도의 로컬 네트워크 수신 설정을 사용합니다.",
       routeOnly:
         "켜면 스니핑한 도메인 또는 IP를 라우팅 판단에만 사용하고 연결의 대상 주소는 바꾸지 않습니다.",
       gfwlist:
         "파일의 수정 시각을 기준으로 하므로 온라인 최신 버전보다 이후일 수 있습니다.",
       transparentProxy:
-        "투명 프록시를 켜면 추가 설정 없이 모든 TCP 트래픽이 v2rayA를 통과합니다. 다른 컴퓨터와 Docker에 게이트웨이로 프록시 서비스를 제공하려면 'LAN에서 공유' 옵션을 켜세요.",
+        "투명 프록시를 켜면 추가 설정 없이 모든 TCP 트래픽이 v2rayA를 통과합니다. 다른 컴퓨터와 Docker에 게이트웨이로 프록시를 제공하려면 로컬 기본 인바운드에서 '로컬 네트워크 연결 허용'을 켜세요.",
       transparentType:
         "★tproxy: UDP를 지원하지만 Docker는 지원하지 않습니다. ★redirect: Docker에 적합하지만 UDP를 지원하지 않습니다. DNS 가로채기가 켜져 있을 때 DNS 오염 방지를 위해 로컬 포트 53을 사용합니다. ★tun: 코어가 TUN 장치를 열고 기본 라우트를 가져갑니다. Linux, Windows, macOS와 UDP를 지원하며 v2rayA와 코어를 자동으로 제외하고 다른 프로세스를 이름으로 제외할 수 있습니다. Windows와 macOS에서는 LAN DNS에 직접 질의하는 애플리케이션이 여전히 우회합니다.",
       tproxyExcludedInterfaces:
@@ -332,7 +334,8 @@ export default {
     authPassword: "인증 비밀번호",
     passwordKeepPlaceholder: "저장된 비밀번호를 유지하려면 비워 두세요",
     clearSavedCredentials: "저장된 사용자 이름/비밀번호 삭제",
-    title: "로컬 혼합 인바운드",
+    title: "로컬 기본 인바운드",
+    portsAndAuth: "포트 및 인증",
     portSocks5: "SOCKS5 포트",
     portHttp: "HTTP 포트",
     portSocks5WithPac: "SOCKS5 포트(규칙 포함)",

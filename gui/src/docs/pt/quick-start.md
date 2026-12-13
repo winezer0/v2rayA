@@ -47,7 +47,7 @@ Quando o núcleo está em execução, os aplicativos o acessam pelas entradas lo
 | HTTP            | `127.0.0.1:20171` | tudo pelo `proxy`                                                |
 | HTTP com regras | `127.0.0.1:20172` | a configuração **Modo de divisão de tráfego da porta de regras** |
 
-As portas são alteradas em **Configurações → Proxy → Entrada mista local**; 0 fecha uma entrada. Para atender aos aplicativos sem configurar cada um, ative o proxy transparente.
+As portas das entradas integradas são alteradas em **Configurações → Entrada básica local → Portas e autenticação**; 0 fecha uma entrada de proxy. Para atender aos aplicativos sem configurar cada um, ative o proxy transparente.
 
 ## Roteamento
 

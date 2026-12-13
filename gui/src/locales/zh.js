@@ -289,11 +289,13 @@ export default {
       inboundSniffing: "嗅探入站域名，如不开启，可能导致部分域名分流错误",
       ipForwardOn:
         "允许系统转发不同网卡之间的 IP 流量。只有将本机作为其他设备的网关，并配合透明代理时才需要开启；仅在本机使用代理或开放 SOCKS/HTTP 代理端口通常不需要。",
+      portSharingOn:
+        "控制内置代理、DNS 和透明代理监听是否接受局域网连接。每条自定义入站都有独立的局域网监听设置。",
       routeOnly:
         "启用后，嗅探到的域名或 IP 只用于路由判断，不会替换连接的目标地址。",
       gfwlist: "该时间是指本地文件最后修改时间，因此可能会领先最新版本",
       transparentProxy:
-        "全局代理开启后，无需经过额外设置，任何TCP流量均会经过V2RayA。另外，如需作为网关使得连接本机的其他主机或docker也享受代理，请勾选“开启局域网共享”。",
+        "全局代理开启后，无需经过额外设置，任何 TCP 流量均会经过 v2rayA。另外，如需作为网关使连接本机的其他主机或 Docker 也享受代理，请在“本地基础入站”中开启“允许局域网的连接”。",
       transparentType:
         "★tproxy: 支持udp，不支持docker。★redirect: docker友好，不支持udp；开启 DNS 接管时，还需要占用本地53端口以应对dns污染。★tun: 由核心打开 TUN 设备并接管默认路由；支持 Linux、Windows、macOS 与 UDP，自动排除 v2rayA 与核心自身，并可按进程名排除其他进程。Windows 与 macOS 上直接查询局域网 DNS 的应用仍会绕过它。",
       tproxyExcludedInterfaces:
@@ -325,7 +327,8 @@ export default {
     authPassword: "认证密码",
     passwordKeepPlaceholder: "留空以保留已保存的密码",
     clearSavedCredentials: "删除已保存的用户名和密码",
-    title: "本地混合入站",
+    title: "本地基础入站",
+    portsAndAuth: "端口与认证",
     portSocks5: "socks5端口",
     portHttp: "http端口",
     portSocks5WithPac: "socks5端口(带分流规则)",

@@ -26,6 +26,10 @@ func GetSetting() *configure.Setting {
 }
 
 func UpdateSetting(setting *configure.Setting) (err error) {
+	return UpdateSettingWithLocalHostAccess(setting, nil)
+}
+
+func UpdateSettingWithLocalHostAccess(setting *configure.Setting, allowLocalHostAccess *bool) (err error) {
 	if err := ValidateNodeProbe(setting.NodeProbeMode, setting.NodeProbeURL); err != nil {
 		return err
 	}
@@ -45,9 +49,13 @@ func UpdateSetting(setting *configure.Setting) (err error) {
 		}
 	}
 	var previous *configure.Setting
+	var previousPorts *configure.Ports
 	sideEffectsRestored := true
 	err = ApplyCoreConfig(func() func() error {
 		previous = configure.GetSettingNotNil()
+		if allowLocalHostAccess != nil {
+			previousPorts = configure.GetPortsNotNil()
+		}
 		return func() error {
 			log.SetLogLevel(previous.LogLevel)
 			if ipForwardChanged {
@@ -56,10 +64,24 @@ func UpdateSetting(setting *configure.Setting) (err error) {
 					log.Warn("UpdateSetting: failed to restore ip forwarding: %v", e)
 				}
 			}
-			return configure.SetSetting(previous)
+			settingErr := configure.SetSetting(previous)
+			if previousPorts == nil {
+				return settingErr
+			}
+			return errors.Join(settingErr, configure.SetPorts(previousPorts))
 		}
 	}, func() error {
+		if allowLocalHostAccess != nil {
+			ports := configure.GetPortsNotNil()
+			ports.AllowLocalHostAccess = *allowLocalHostAccess
+			if e := configure.SetPorts(ports); e != nil {
+				return errors.Join(e, configure.SetPorts(previousPorts))
+			}
+		}
 		if e := configure.SetSetting(setting); e != nil {
+			if previousPorts != nil {
+				return errors.Join(e, configure.SetPorts(previousPorts))
+			}
 			return e
 		}
 		log.SetLogLevel(setting.LogLevel)
@@ -68,10 +90,16 @@ func UpdateSetting(setting *configure.Setting) (err error) {
 	if err != nil {
 		var failure *ApplyCoreConfigError
 		if !errors.As(err, &failure) {
+			if ipForwardChanged {
+				if e := ipforward.WriteIpForward(previousIpForward); e != nil {
+					sideEffectsRestored = false
+					log.Warn("UpdateSetting: failed to restore ip forwarding after the setting could not be stored: %v", e)
+				}
+			}
 			return err
 		}
 		if failure.RestoreStoreErr != nil {
-			log.Warn("UpdateSetting: failed to restore the previous setting: %v", failure.RestoreStoreErr)
+			log.Warn("UpdateSetting: failed to restore the previous setting or local access config: %v", failure.RestoreStoreErr)
 		}
 		if failure.RestoreUpdateErr != nil {
 			log.Warn("UpdateSetting: failed to restart the core with the previous setting: %v", failure.RestoreUpdateErr)

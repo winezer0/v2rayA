@@ -12,8 +12,17 @@ import (
 	"github.com/v2rayA/v2rayA/server/service"
 )
 
+type settingView struct {
+	*configure.Setting
+	AllowLocalHostAccess bool `json:"allowLocalHostAccess"`
+}
+
 func GetSetting(ctx *gin.Context) {
 	s := service.GetSetting()
+	setting := settingView{
+		Setting:              s,
+		AllowLocalHostAccess: service.GetPorts().AllowLocalHostAccess,
+	}
 	var localGFWListVersion string
 	t, err := asset.GetGFWListModTime()
 	if err == nil {
@@ -25,7 +34,7 @@ func GetSetting(ctx *gin.Context) {
 		localGeositeVersion = t.Local().Format("2006-01-02")
 	}
 	common.ResponseSuccess(ctx, gin.H{
-		"setting":             s,
+		"setting":             setting,
 		"localGFWListVersion": localGFWListVersion,
 		"localGeositeVersion": localGeositeVersion,
 	})
@@ -49,6 +58,13 @@ func PutSetting(ctx *gin.Context) {
 	}
 	if err = json.Unmarshal(raw, &data); err != nil {
 		common.ResponseError(ctx, badRequest("settings", fmt.Errorf("request body is not a valid settings object: %v", err)))
+		return
+	}
+	var inboundSettings struct {
+		AllowLocalHostAccess *bool `json:"allowLocalHostAccess"`
+	}
+	if err = json.Unmarshal(raw, &inboundSettings); err != nil {
+		common.ResponseError(ctx, badRequest("allowLocalHostAccess", fmt.Errorf("invalid value: %v", err)))
 		return
 	}
 	if data.MuxOn == configure.Yes && (data.Mux < 1 || data.Mux > 1024) {
@@ -80,11 +96,10 @@ func PutSetting(ctx *gin.Context) {
 	}
 	// 对 DNS 配置字段执行迁移，确保旧格式请求中的缺失字段被填充默认值
 	configure.MigrateSetting(&data)
-	err = service.UpdateSetting(&data)
+	err = service.UpdateSettingWithLocalHostAccess(&data, inboundSettings.AllowLocalHostAccess)
 	if err != nil {
-		// UpdateSetting restores the previous setting and the core with it;
-		// stopping the core here would undo that and leave the user without
-		// a proxy because of one rejected field.
+		// UpdateSettingWithLocalHostAccess restores the previous setting and
+		// local access value with the core; stopping it here would undo that.
 		common.ResponseError(ctx, logError(err))
 		return
 	}

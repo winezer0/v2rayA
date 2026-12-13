@@ -21,7 +21,6 @@ const ports = reactive({
 });
 const services = ref<string[]>(["LoggerService"]);
 const inboundOptionsSupported = ref(false);
-const allowLocalHostAccess = ref(true);
 const localAuthentication = reactive({
   enabled: false,
   username: "",
@@ -69,12 +68,8 @@ onMounted(async () => {
       ports[key] = String(key === "api" ? res.api.port : res[key]);
     }
     services.value = res.api.services ?? [];
-    if (
-      res.localAuthentication !== undefined &&
-      res.allowLocalHostAccess !== undefined
-    ) {
+    if (res.localAuthentication !== undefined) {
       inboundOptionsSupported.value = true;
-      allowLocalHostAccess.value = res.allowLocalHostAccess;
       localAuthentication.enabled = res.localAuthentication.enabled;
       localAuthentication.username = res.localAuthentication.username;
       localAuthentication.passwordConfigured =
@@ -120,7 +115,6 @@ async function save(event: Event) {
               password: localAuthentication.password,
               clearPassword: localAuthentication.clearPassword,
             },
-            allowLocalHostAccess: allowLocalHostAccess.value,
           }
         : {}),
     });
@@ -139,7 +133,7 @@ async function save(event: Event) {
   <v-card tag="form" rounded="xl" @submit.prevent="save">
     <v-card-item class="px-6 pt-6 pb-2">
       <v-card-title class="md3-headline-small pa-0 d-flex align-center ga-1">
-        {{ t("customAddressPort.title") }}
+        {{ t("customAddressPort.portsAndAuth") }}
         <DocsLink section="inbounds" new-tab />
       </v-card-title>
     </v-card-item>
@@ -180,19 +174,6 @@ async function save(event: Event) {
                 :disabled="saving"
                 dir="ltr"
               />
-            </v-col>
-            <v-col v-if="inboundOptionsSupported" cols="12">
-              <v-switch
-                :model-value="allowLocalHostAccess"
-                :label="t('customAddressPort.allowLocalHostAccess')"
-                color="primary"
-                hide-details
-                :disabled="saving"
-                @update:model-value="allowLocalHostAccess = Boolean($event)"
-              />
-              <div class="text-medium-emphasis md3-body-small ms-4">
-                {{ t("customAddressPort.allowLocalHostAccessHelp") }}
-              </div>
             </v-col>
             <v-col v-if="inboundOptionsSupported" cols="12">
               <v-switch

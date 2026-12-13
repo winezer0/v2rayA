@@ -263,7 +263,7 @@ export default {
     tproxyExcludedInterfacesPlaceholder: "docker*, veth*, wg*, ppp*",
     tunAutoRoute: "Rota automática",
     ipForwardOn: "Encaminhamento de IP",
-    portSharingOn: "Compartilhamento de portas",
+    portSharingOn: "Permitir conexões pela rede local",
     concurrency: "Concorrência",
     inboundSniffing: "Inspeção de tráfego",
     tunExcludeProcesses: "Processos excluídos do TUN",
@@ -302,12 +302,14 @@ export default {
         "Inspeciona o tráfego de entrada. Se estiver desativado, parte do tráfego poderá não ser redirecionada corretamente.",
       ipForwardOn:
         "Permite que o sistema encaminhe tráfego IP entre interfaces de rede. Ative somente ao usar esta máquina como gateway para outros dispositivos junto com o proxy transparente. Geralmente não é necessário para usar o proxy nesta máquina ou disponibilizar portas SOCKS/HTTP.",
+      portSharingOn:
+        "Controla se os listeners integrados de proxy, DNS e proxy transparente aceitam conexões pela rede local. Cada entrada personalizada tem sua própria configuração de escuta na rede local.",
       routeOnly:
         "Quando ativado, os domínios ou IPs detectados são usados apenas para o roteamento e não substituem o endereço de destino da conexão.",
       gfwlist:
         "Baseia-se na data de modificação do arquivo, que às vezes é posterior à versão mais recente online.",
       transparentProxy:
-        "Com o proxy transparente ativado, nenhuma configuração extra é necessária e todo o tráfego TCP passará pelo v2rayA. Para fornecer proxy a outros computadores e ao Docker pelo gateway, ative a opção 'Compartilhar na LAN'.",
+        "Com o proxy transparente ativado, nenhuma configuração extra é necessária e todo o tráfego TCP passará pelo v2rayA. Para fornecer proxy a outros computadores e ao Docker pelo gateway, ative Permitir conexões pela rede local em Entrada básica local.",
       transparentType:
         "★tproxy: suporta UDP, mas não Docker. ★redirect: compatível com Docker, mas não suporta UDP; quando a interceptação de DNS está ativada, também precisa ocupar a porta local 53 para evitar a poluição do DNS. ★tun: o núcleo abre um dispositivo TUN e assume a rota padrão; funciona em Linux, Windows e macOS, suporta UDP, exclui o v2rayA e o núcleo automaticamente e permite excluir outros processos pelo nome. No Windows e no macOS, aplicativos que consultam diretamente um resolvedor da rede local ainda o ignoram.",
       tproxyExcludedInterfaces:
@@ -338,7 +340,8 @@ export default {
     authPassword: "Senha de autenticação",
     passwordKeepPlaceholder: "Deixe em branco para manter a senha salva",
     clearSavedCredentials: "Remover usuário e senha salvos",
-    title: "Entrada mista local",
+    title: "Entrada básica local",
+    portsAndAuth: "Portas e autenticação",
     portSocks5: "Porta do SOCKS5",
     portHttp: "Porta do HTTP",
     portSocks5WithPac: "Porta do SOCKS5 (com regras)",
