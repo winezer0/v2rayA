@@ -67,7 +67,7 @@ func GetPortsView() PortsView {
 			PasswordConfigured: ports.LocalAuthentication.Password != "",
 		},
 		AllowLocalHostAccess: ports.AllowLocalHostAccess,
-		AllowLANConn:         setting.PortSharing,
+		AllowLANConn:         setting.PortSharing && configure.HasValidLocalAuthentication(ports.LocalAuthentication),
 	}
 }
 

@@ -65,6 +65,17 @@ const added: CustomInbound = {
   username: "alice",
   password: "secret",
 };
+const legacySocks: CustomInbound = {
+  tag: "legacy-socks",
+  protocol: "socks",
+  port: 2030,
+  allowLANConn: true,
+  outbound: "proxy",
+  outboundType: "direct",
+  routingARules: "",
+  username: "",
+  password: "",
+};
 
 let wrapper: ReturnType<typeof mountWithApp>;
 function mountCard() {
@@ -103,7 +114,7 @@ afterEach(() => {
 describe("custom inbound configuration card", () => {
   test("shows inbound details and retains the share and delete actions", async () => {
     vi.mocked(getCustomInbound).mockResolvedValue({
-      inbounds: [vmess, shadowsocks, added],
+      inbounds: [vmess, shadowsocks, added, legacySocks],
     });
     mountCard();
     await flushPromises();
@@ -111,6 +122,7 @@ describe("custom inbound configuration card", () => {
     expect(getCustomInbound).toHaveBeenCalledOnce();
     expect(wrapper.text()).toContain("vmess-home");
     expect(wrapper.text()).toContain("2027");
+    expect(wrapper.text()).toContain(en.customInbound.lanAuthRequired);
     expect(wrapper.text()).toContain("VMess");
     expect(wrapper.text()).toContain("ss-home");
     expect(wrapper.text()).toContain("aes-256-gcm");

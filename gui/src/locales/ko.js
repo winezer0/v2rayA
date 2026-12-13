@@ -295,7 +295,7 @@ export default {
       ipForwardOn:
         "네트워크 인터페이스 간 IP 트래픽을 시스템이 전달하도록 허용합니다. 이 장치를 투명 프록시와 함께 다른 기기의 게이트웨이로 사용할 때만 켜세요. 이 장치의 트래픽을 프록시하거나 SOCKS/HTTP 포트를 제공하는 경우에는 보통 필요하지 않습니다.",
       portSharingOn:
-        "기본 프록시, DNS 및 투명 프록시 수신기가 로컬 네트워크 연결을 받을지 제어합니다. 사용자 지정 인바운드는 각각 별도의 로컬 네트워크 수신 설정을 사용합니다.",
+        "기본 제공 프록시, DNS 및 투명 프록시 리스너의 LAN 연결 허용 여부를 제어합니다. 기본 SOCKS5/HTTP 인바운드는 유효한 사용자 이름과 비밀번호 인증이 켜진 경우에만 LAN에서 수신하며, 그렇지 않으면 루프백에서만 수신합니다. 사용자 지정 인바운드마다 LAN 수신 설정이 따로 있습니다.",
       routeOnly:
         "켜면 스니핑한 도메인 또는 IP를 라우팅 판단에만 사용하고 연결의 대상 주소는 바꾸지 않습니다.",
       gfwlist:
@@ -814,6 +814,8 @@ export default {
     ssMethodInvalid: "지원되는 Shadowsocks 암호화 방식을 선택하세요.",
     ssPasswordInvalid: "이 SS2022 방식은 정확한 길이의 Base64 키가 필요합니다.",
     udp: "UDP 사용",
+    lanAuthRequired:
+      "LAN 접근에는 SOCKS/HTTP 인증 정보가 필요합니다. 이 레거시 인바운드는 이 장치에서만 수신합니다.",
     allowLAN: "LAN 연결 허용",
     allowLocalHostAccess: "이 장치에 접근 허용",
     allowLocalHostAccessHint:

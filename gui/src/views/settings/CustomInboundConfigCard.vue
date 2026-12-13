@@ -155,7 +155,19 @@ async function remove(tag: string) {
           >
             {{ item.udp ? "TCP + UDP" : "TCP" }}
           </v-chip>
-          <v-chip v-if="item.allowLANConn" size="small" variant="tonal">
+          <v-chip
+            v-if="
+              item.allowLANConn &&
+              (item.protocol === 'socks' || item.protocol === 'http') &&
+              (!item.username.trim() || !item.password.trim())
+            "
+            size="small"
+            color="warning"
+            variant="tonal"
+          >
+            {{ t("customInbound.lanAuthRequired") }}
+          </v-chip>
+          <v-chip v-else-if="item.allowLANConn" size="small" variant="tonal">
             {{ t("customInbound.allowLAN") }}
           </v-chip>
           <v-chip v-if="item.allowLocalHostAccess" size="small" variant="tonal">

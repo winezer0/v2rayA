@@ -86,6 +86,39 @@ func TestBuiltinInboundsKeepLegacyAuthenticationDefaults(t *testing.T) {
 	}
 }
 
+func TestBuiltinInboundsStayOnLoopbackWhenLANIsEnabledWithoutAuthentication(t *testing.T) {
+	previousPorts := *configure.GetPortsNotNil()
+	previousCustom := configure.GetCustomInbounds()
+	t.Cleanup(func() {
+		if err := configure.SetPorts(&previousPorts); err != nil {
+			t.Errorf("restore ports: %v", err)
+		}
+		if err := configure.SetCustomInbounds(previousCustom); err != nil {
+			t.Errorf("restore custom inbounds: %v", err)
+		}
+	})
+
+	ports := configure.DefaultPorts()
+	ports.LocalAuthentication = configure.LocalAuthentication{}
+	if err := configure.SetPorts(&ports); err != nil {
+		t.Fatal(err)
+	}
+	if err := configure.SetCustomInbounds(nil); err != nil {
+		t.Fatal(err)
+	}
+	setting := configure.NewSetting()
+	setting.PortSharing = true
+	tmpl := baseTemplate(t, setting)
+	if err := tmpl.setInbound(setting); err != nil {
+		t.Fatal(err)
+	}
+	for _, inbound := range tmpl.Inbounds {
+		if inbound.Listen != "127.0.0.1" {
+			t.Errorf("built-in inbound %q listens on %q without authentication", inbound.Tag, inbound.Listen)
+		}
+	}
+}
+
 func TestBuiltinLocalHostAccessToggleCoversEnabledTags(t *testing.T) {
 	previousPorts := *configure.GetPortsNotNil()
 	previousCustom := configure.GetCustomInbounds()

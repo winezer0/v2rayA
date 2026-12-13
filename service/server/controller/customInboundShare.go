@@ -63,7 +63,7 @@ func PostLocalInboundShare(ctx *gin.Context) {
 		common.ResponseError(ctx, badRequest("local inbound share", fmt.Errorf("request body is not valid JSON: %v", err)))
 		return
 	}
-	link, err := buildLocalInboundShareLink(service.GetPorts(), req.Target, req.Address, req.Remarks)
+	link, err := buildLocalInboundShareLink(service.GetPorts(), service.GetSetting().PortSharing, req.Target, req.Address, req.Remarks)
 	if err != nil {
 		common.ResponseError(ctx, common.Coded("LOCAL_INBOUND_SHARE_INVALID", logError(err), map[string]interface{}{"target": req.Target}))
 		return
@@ -78,6 +78,9 @@ func buildCustomInboundShareLink(inbound configure.CustomInbound, rawAddress, ra
 	address, remarks, err := normalizeShareDetails(rawAddress, rawRemarks, inbound.Tag)
 	if err != nil {
 		return "", err
+	}
+	if !isLoopbackShareAddress(address) && !inbound.AllowLANConn {
+		return "", fmt.Errorf("inbound %q only listens on loopback and cannot be shared to a network address", inbound.Tag)
 	}
 	var link string
 	switch inbound.Protocol {
@@ -133,7 +136,7 @@ func buildCustomInboundShareLink(inbound configure.CustomInbound, rawAddress, ra
 	return link, nil
 }
 
-func buildLocalInboundShareLink(ports configure.Ports, target, rawAddress, rawRemarks string) (string, error) {
+func buildLocalInboundShareLink(ports configure.Ports, portSharing bool, target, rawAddress, rawRemarks string) (string, error) {
 	protocol := ""
 	port := 0
 	switch target {
@@ -155,6 +158,10 @@ func buildLocalInboundShareLink(ports configure.Ports, target, rawAddress, rawRe
 	if err != nil {
 		return "", err
 	}
+	loopbackAddress := isLoopbackShareAddress(address)
+	if !loopbackAddress && !portSharing {
+		return "", fmt.Errorf("built-in proxy inbounds only listen on loopback while LAN connections are disabled")
+	}
 	username, password := "", ""
 	if ports.LocalAuthentication.Enabled {
 		username = ports.LocalAuthentication.Username
@@ -162,6 +169,9 @@ func buildLocalInboundShareLink(ports configure.Ports, target, rawAddress, rawRe
 		if err := configure.ValidateLocalAuthentication(username, password); err != nil {
 			return "", fmt.Errorf("local inbound authentication is enabled but invalid: %w", err)
 		}
+	}
+	if !loopbackAddress && !configure.HasValidLocalAuthentication(ports.LocalAuthentication) {
+		return "", fmt.Errorf("built-in proxy inbounds require valid authentication before sharing to a network address")
 	}
 	var link string
 	switch protocol {
@@ -180,6 +190,14 @@ func buildLocalInboundShareLink(ports configure.Ports, target, rawAddress, rawRe
 		return "", fmt.Errorf("failed to create a share link for local inbound %q", target)
 	}
 	return link, nil
+}
+
+func isLoopbackShareAddress(address string) bool {
+	if strings.EqualFold(strings.TrimSuffix(address, "."), "localhost") {
+		return true
+	}
+	ip := net.ParseIP(address)
+	return ip != nil && ip.IsLoopback()
 }
 
 func normalizeShareDetails(rawAddress, rawRemarks, fallbackRemarks string) (string, string, error) {

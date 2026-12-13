@@ -290,7 +290,7 @@ export default {
       ipForwardOn:
         "允许系统转发不同网卡之间的 IP 流量。只有将本机作为其他设备的网关，并配合透明代理时才需要开启；仅在本机使用代理或开放 SOCKS/HTTP 代理端口通常不需要。",
       portSharingOn:
-        "控制内置代理、DNS 和透明代理监听是否接受局域网连接。每条自定义入站都有独立的局域网监听设置。",
+        "控制内置代理、DNS 和透明代理监听是否接受局域网连接。内置 SOCKS5/HTTP 入站只有在启用有效的用户名和密码认证后才会接受局域网连接；否则保持本机监听。每条自定义入站都有独立的局域网监听设置。",
       routeOnly:
         "启用后，嗅探到的域名或 IP 只用于路由判断，不会替换连接的目标地址。",
       gfwlist: "该时间是指本地文件最后修改时间，因此可能会领先最新版本",
@@ -800,6 +800,7 @@ export default {
     ssMethodInvalid: "请选择支持的 Shadowsocks 加密方式。",
     ssPasswordInvalid: "此 SS2022 加密方式要求 Base64 密钥长度正确。",
     udp: "启用 UDP",
+    lanAuthRequired: "缺少 SOCKS/HTTP 用户名或密码，旧配置已限制为本机监听。",
     allowLAN: "允许局域网连接",
     allowLocalHostAccess: "允许访问本机服务",
     allowLocalHostAccessHint:

@@ -72,6 +72,10 @@ func ValidateLocalAuthentication(username, password string) error {
 	return nil
 }
 
+func HasValidLocalAuthentication(auth LocalAuthentication) bool {
+	return auth.Enabled && ValidateLocalAuthentication(auth.Username, auth.Password) == nil
+}
+
 func (p Ports) Socks5ProxyURL() string {
 	return p.localProxyURL("socks5", p.Socks5)
 }

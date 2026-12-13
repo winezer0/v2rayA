@@ -303,7 +303,7 @@ export default {
       ipForwardOn:
         "Permite que o sistema encaminhe tráfego IP entre interfaces de rede. Ative somente ao usar esta máquina como gateway para outros dispositivos junto com o proxy transparente. Geralmente não é necessário para usar o proxy nesta máquina ou disponibilizar portas SOCKS/HTTP.",
       portSharingOn:
-        "Controla se os listeners integrados de proxy, DNS e proxy transparente aceitam conexões pela rede local. Cada entrada personalizada tem sua própria configuração de escuta na rede local.",
+        "Controla se os listeners integrados de proxy, DNS e proxy transparente aceitam conexões pela rede local. Os inbounds SOCKS5/HTTP integrados só escutam pela LAN quando a autenticação válida por usuário e senha está ativada; caso contrário, permanecem no loopback. Cada entrada personalizada tem sua própria configuração de escuta na rede local.",
       routeOnly:
         "Quando ativado, os domínios ou IPs detectados são usados apenas para o roteamento e não substituem o endereço de destino da conexão.",
       gfwlist:
@@ -832,6 +832,8 @@ export default {
     ssPasswordInvalid:
       "Este método SS2022 exige uma chave Base64 com o tamanho exato.",
     udp: "Ativar UDP",
+    lanAuthRequired:
+      "O acesso pela LAN exige credenciais SOCKS/HTTP; esta entrada legada permanece limitada a este dispositivo.",
     allowLAN: "Permitir conexões da rede local",
     allowLocalHostAccess: "Permitir acesso a este dispositivo",
     allowLocalHostAccessHint:

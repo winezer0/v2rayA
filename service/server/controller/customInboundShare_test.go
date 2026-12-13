@@ -15,10 +15,11 @@ import (
 
 func TestBuildVMessCustomInboundShareLinkUsesCanonicalClientFormat(t *testing.T) {
 	inbound := configure.CustomInbound{
-		Tag:      "vmess-home",
-		Protocol: "vmess",
-		Port:     10809,
-		ClientID: "26a59650-f7e4-4466-a63d-64737de720b0",
+		Tag:          "vmess-home",
+		Protocol:     "vmess",
+		Port:         10809,
+		ClientID:     "26a59650-f7e4-4466-a63d-64737de720b0",
+		AllowLANConn: true,
 	}
 	link, err := buildCustomInboundShareLink(inbound, "[2001:db8::1]", "家里的 VMess")
 	if err != nil {
@@ -47,11 +48,12 @@ func TestBuildVMessCustomInboundShareLinkUsesCanonicalClientFormat(t *testing.T)
 
 func TestBuildShadowsocksCustomInboundShareLinkUsesCanonicalClientFormat(t *testing.T) {
 	inbound := configure.CustomInbound{
-		Tag:      "ss-home",
-		Protocol: "shadowsocks",
-		Port:     8388,
-		Method:   "aes-256-gcm",
-		Password: "test-password",
+		Tag:          "ss-home",
+		Protocol:     "shadowsocks",
+		Port:         8388,
+		Method:       "aes-256-gcm",
+		Password:     "test-password",
+		AllowLANConn: true,
 	}
 	link, err := buildCustomInboundShareLink(inbound, "proxy.example.com", "home network")
 	if err != nil {
@@ -101,6 +103,7 @@ func TestBuildCustomInboundShareLinkSupportsSocksAndHTTP(t *testing.T) {
 			inbound := configure.CustomInbound{
 				Tag: tt.name, Protocol: tt.protocol, Port: 28390,
 				Username: "user:name", Password: "p@ss:word",
+				AllowLANConn: true,
 			}
 			link, err := buildCustomInboundShareLink(inbound, "proxy.example.com", "custom proxy")
 			if err != nil {
@@ -147,7 +150,7 @@ func TestBuildLocalInboundShareLinkUsesSavedAuthenticationAndEnabledPorts(t *tes
 	}
 	for _, tt := range tests {
 		t.Run(tt.target, func(t *testing.T) {
-			link, err := buildLocalInboundShareLink(ports, tt.target, "proxy.example.com", "local proxy")
+			link, err := buildLocalInboundShareLink(ports, true, tt.target, "proxy.example.com", "local proxy")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -175,7 +178,10 @@ func TestBuildLocalInboundShareLinkUsesSavedAuthenticationAndEnabledPorts(t *tes
 	}
 
 	ports.LocalAuthentication.Enabled = false
-	link, err := buildLocalInboundShareLink(ports, "socks5", "proxy.example.com", "")
+	if _, err := buildLocalInboundShareLink(ports, true, "socks5", "proxy.example.com", ""); err == nil {
+		t.Fatal("built-in inbound without authentication unexpectedly produced a network share link")
+	}
+	link, err := buildLocalInboundShareLink(ports, false, "socks5", "localhost", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,13 +194,14 @@ func TestBuildLocalInboundShareLinkUsesSavedAuthenticationAndEnabledPorts(t *tes
 	}
 
 	ports.Socks5 = 0
-	if _, err := buildLocalInboundShareLink(ports, "socks5", "proxy.example.com", ""); err == nil {
+	if _, err := buildLocalInboundShareLink(ports, true, "socks5", "proxy.example.com", ""); err == nil {
 		t.Fatal("disabled local inbound unexpectedly produced a link")
 	}
 }
 
 func TestPostLocalInboundShareUsesStoredPortAndCredentials(t *testing.T) {
 	previous := *configure.GetPortsNotNil()
+	previousSetting := *configure.GetSettingNotNil()
 	ports := configure.Ports{
 		Socks5: 28397,
 		LocalAuthentication: configure.LocalAuthentication{
@@ -204,9 +211,17 @@ func TestPostLocalInboundShareUsesStoredPortAndCredentials(t *testing.T) {
 	if err := configure.SetPorts(&ports); err != nil {
 		t.Fatal(err)
 	}
+	setting := previousSetting
+	setting.PortSharing = true
+	if err := configure.SetSetting(&setting); err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() {
 		if err := configure.SetPorts(&previous); err != nil {
 			t.Errorf("restore ports: %v", err)
+		}
+		if err := configure.SetSetting(&previousSetting); err != nil {
+			t.Errorf("restore setting: %v", err)
 		}
 	})
 
@@ -242,15 +257,32 @@ func TestPostLocalInboundShareUsesStoredPortAndCredentials(t *testing.T) {
 func TestBuildCustomInboundShareLinkRejectsInvalidShadowsocksSettings(t *testing.T) {
 	valid := configure.CustomInbound{
 		Tag: "ss-home", Protocol: "shadowsocks", Port: 8388,
-		Method: "aes-256-gcm", Password: "test-password",
+		Method: "aes-256-gcm", Password: "test-password", AllowLANConn: true,
 	}
 	for _, inbound := range []configure.CustomInbound{
-		{Tag: valid.Tag, Protocol: valid.Protocol, Port: valid.Port, Method: "unsupported", Password: valid.Password},
-		{Tag: valid.Tag, Protocol: valid.Protocol, Port: valid.Port, Method: "2022-blake3-aes-128-gcm", Password: "not-a-key"},
+		{Tag: valid.Tag, Protocol: valid.Protocol, Port: valid.Port, Method: "unsupported", Password: valid.Password, AllowLANConn: true},
+		{Tag: valid.Tag, Protocol: valid.Protocol, Port: valid.Port, Method: "2022-blake3-aes-128-gcm", Password: "not-a-key", AllowLANConn: true},
 	} {
 		if _, err := buildCustomInboundShareLink(inbound, "proxy.example.com", ""); err == nil {
 			t.Errorf("invalid Shadowsocks settings were accepted: %+v", inbound)
 		}
+	}
+}
+
+func TestBuildCustomInboundShareRespectsListenerScope(t *testing.T) {
+	inbound := configure.CustomInbound{
+		Tag: "local-socks", Protocol: "socks", Port: 28390,
+		Username: "user", Password: "secret",
+	}
+	if _, err := buildCustomInboundShareLink(inbound, "proxy.example.com", ""); err == nil {
+		t.Fatal("loopback-only inbound unexpectedly produced a network share link")
+	}
+	if _, err := buildCustomInboundShareLink(inbound, "localhost", ""); err != nil {
+		t.Fatalf("loopback share was rejected: %v", err)
+	}
+	inbound.AllowLANConn = true
+	if _, err := buildCustomInboundShareLink(inbound, "proxy.example.com", ""); err != nil {
+		t.Fatalf("LAN share with credentials was rejected: %v", err)
 	}
 }
 
@@ -303,6 +335,7 @@ func TestPostCustomInboundShareSupportsShadowsocksAndVMess(t *testing.T) {
 			inbound: configure.CustomInbound{
 				Tag: "ss-share", Protocol: "shadowsocks", Port: 28388,
 				Method: "aes-256-gcm", Password: "test-password",
+				AllowLANConn: true,
 			},
 			protocol: "ss://",
 		},
@@ -310,7 +343,8 @@ func TestPostCustomInboundShareSupportsShadowsocksAndVMess(t *testing.T) {
 			name: "VMess",
 			inbound: configure.CustomInbound{
 				Tag: "vmess-share", Protocol: "vmess", Port: 28389,
-				ClientID: "26a59650-f7e4-4466-a63d-64737de720b0",
+				ClientID:     "26a59650-f7e4-4466-a63d-64737de720b0",
+				AllowLANConn: true,
 			},
 			protocol: "vmess://",
 		},

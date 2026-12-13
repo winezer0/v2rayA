@@ -18,8 +18,8 @@ func TestCustomInboundLANBindingIsPerInboundAndIndependentOfPortSharing(t *testi
 				}
 			})
 			items := []configure.CustomInbound{
-				{Tag: "socks", Protocol: "socks", Port: 28401, Outbound: "direct", OutboundType: "direct"},
-				{Tag: "http", Protocol: "http", Port: 28402, AllowLANConn: true, Outbound: "direct", OutboundType: "direct"},
+				{Tag: "socks", Protocol: "socks", Port: 28401, Username: "socks-user", Password: "socks-pass", Outbound: "direct", OutboundType: "direct"},
+				{Tag: "http", Protocol: "http", Port: 28402, AllowLANConn: true, Username: "http-user", Password: "http-pass", Outbound: "direct", OutboundType: "direct"},
 				{Tag: "ss", Protocol: "shadowsocks", Port: 28403, Method: "aes-256-gcm", Password: "test-password", Outbound: "direct", OutboundType: "direct"},
 				{Tag: "vmess", Protocol: "vmess", Port: 28404, ClientID: "26a59650-f7e4-4466-a63d-64737de720b0", AllowLANConn: true, Outbound: "direct", OutboundType: "direct"},
 			}
@@ -50,6 +50,36 @@ func TestCustomInboundLANBindingIsPerInboundAndIndependentOfPortSharing(t *testi
 				}
 			}
 		})
+	}
+}
+
+func TestCustomSocksAndHTTPWithoutCredentialsStayOnLoopback(t *testing.T) {
+	previous := configure.GetCustomInbounds()
+	t.Cleanup(func() {
+		if err := configure.SetCustomInbounds(previous); err != nil {
+			t.Errorf("restore custom inbounds: %v", err)
+		}
+	})
+	items := []configure.CustomInbound{
+		{Tag: "legacy-socks", Protocol: "socks", Port: 28405, AllowLANConn: true},
+		{Tag: "legacy-http", Protocol: "http", Port: 28406, AllowLANConn: true, Username: "partial-user"},
+	}
+	if err := configure.SetCustomInbounds(items); err != nil {
+		t.Fatal(err)
+	}
+	setting := configure.NewSetting()
+	tmpl := baseTemplate(t, setting)
+	if err := tmpl.setInbound(setting); err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range items {
+		inbound := findCustomInbound(t, tmpl, item.Tag)
+		if inbound.Listen != "127.0.0.1" {
+			t.Errorf("legacy inbound %q listens on %q without complete credentials", item.Tag, inbound.Listen)
+		}
+		if inbound.Settings != nil && (inbound.Settings.Auth == "password" || len(inbound.Settings.Accounts) != 0) {
+			t.Errorf("legacy inbound %q retained incomplete credentials: %+v", item.Tag, inbound.Settings)
+		}
 	}
 }
 

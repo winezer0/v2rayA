@@ -148,14 +148,18 @@ func (t *Template) setInbound(setting *configure.Setting) error {
 			return fmt.Errorf("invalid local inbound authentication: %w", err)
 		}
 	}
+	allowLAN := setting != nil && setting.PortSharing && configure.HasValidLocalAuthentication(ports.LocalAuthentication)
+	if setting != nil && setting.PortSharing && !configure.HasValidLocalAuthentication(ports.LocalAuthentication) {
+		log.Warn("built-in proxy inbounds have LAN access enabled without valid authentication; keeping them on loopback")
+	}
 	listenAddr := "127.0.0.1"
-	if setting != nil && setting.PortSharing {
+	if allowLAN {
 		listenAddr = "0.0.0.0"
 	}
 	t.Inbounds = builtinProxyInbounds(*ports, listenAddr)
 
-	// Custom inbound listeners have per-inbound LAN binding. Global Port Sharing
-	// only affects the built-in proxy ports above.
+	// Custom inbound listeners have per-inbound LAN binding, independent of the
+	// global Port Sharing setting.
 	customInbounds := configure.GetCustomInbounds()
 	for _, ci := range customInbounds {
 		if ci.Port <= 0 || (ci.Protocol != "socks" && ci.Protocol != "http" && ci.Protocol != "shadowsocks" && ci.Protocol != "vmess") {
@@ -167,9 +171,15 @@ func (t *Template) setInbound(setting *configure.Setting) error {
 		if ci.Protocol == "vmess" && !configure.IsValidVMessInboundClientID(ci.ClientID) {
 			return fmt.Errorf("custom VMess inbound %q has an invalid client ID", ci.Tag)
 		}
+		hasSocksHTTPAuthentication := strings.TrimSpace(ci.Username) != "" && strings.TrimSpace(ci.Password) != ""
+		if (ci.Protocol == "socks" || ci.Protocol == "http") && !hasSocksHTTPAuthentication && (ci.Username != "" || ci.Password != "") {
+			log.Warn("custom inbound %q has incomplete SOCKS/HTTP credentials; ignoring them", ci.Tag)
+		}
 		listenAddr := "127.0.0.1"
-		if ci.AllowLANConn {
+		if ci.AllowLANConn && ((ci.Protocol != "socks" && ci.Protocol != "http") || hasSocksHTTPAuthentication) {
 			listenAddr = "0.0.0.0"
+		} else if ci.AllowLANConn {
+			log.Warn("custom SOCKS/HTTP inbound %q has LAN access enabled without both credentials; keeping it on loopback", ci.Tag)
 		}
 		ib := newInbound(ci.Protocol, ci.Tag, ci.Port, listenAddr, nil)
 		switch ci.Protocol {
@@ -184,7 +194,7 @@ func (t *Template) setInbound(setting *configure.Setting) error {
 		case "vmess":
 			ib.Settings = &coreObj.InboundSettings{Clients: []coreObj.VlessClient{{Id: ci.ClientID}}}
 		}
-		if (ci.Protocol == "socks" || ci.Protocol == "http") && (ci.Username != "" || ci.Password != "") {
+		if (ci.Protocol == "socks" || ci.Protocol == "http") && hasSocksHTTPAuthentication {
 			setInboundAuthentication(&ib, configure.LocalAuthentication{
 				Enabled:  true,
 				Username: ci.Username,

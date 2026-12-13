@@ -297,7 +297,7 @@ export default {
       ipForwardOn:
         "Allows the system to forward IP traffic between network interfaces. Enable this only when using this machine as a gateway for other devices with transparent proxy. It is usually unnecessary for proxying traffic on this machine or exposing SOCKS/HTTP proxy ports.",
       portSharingOn:
-        "Controls whether built-in proxy, DNS, and transparent-proxy listeners accept LAN connections. Each custom inbound has its own LAN listener setting.",
+        "Controls whether built-in proxy, DNS, and transparent-proxy listeners accept LAN connections. Built-in SOCKS5/HTTP inbounds accept LAN connections only when valid username/password authentication is enabled; otherwise they stay on loopback. Each custom inbound has its own LAN listener setting.",
       routeOnly:
         "When enabled, sniffed domains or IPs are used only for routing and do not replace the connection's destination address.",
       gfwlist:
@@ -823,6 +823,8 @@ export default {
     ssPasswordInvalid:
       "This SS2022 method requires a valid Base64 key of the exact length.",
     udp: "Enable UDP",
+    lanAuthRequired:
+      "LAN access requires SOCKS/HTTP credentials; this legacy inbound stays on this device.",
     allowLAN: "Allow LAN connections",
     allowLocalHostAccess: "Allow access to this device",
     allowLocalHostAccessHint:

@@ -48,14 +48,25 @@ func TestUpdatePortsPreservesOptionsForOlderClientsAndMasksPassword(t *testing.T
 	}
 }
 
-func TestGetPortsViewReportsSavedListenerScope(t *testing.T) {
+func TestGetPortsViewReportsAuthenticatedLANListenerScope(t *testing.T) {
+	previousPorts := *configure.GetPortsNotNil()
 	previous := *configure.GetSettingNotNil()
+	ports := previousPorts
+	ports.LocalAuthentication = configure.LocalAuthentication{
+		Enabled: true, Username: "lan-user", Password: "lan-password",
+	}
+	if err := configure.SetPorts(&ports); err != nil {
+		t.Fatal(err)
+	}
 	setting := previous
 	setting.PortSharing = true
 	if err := configure.SetSetting(&setting); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
+		if err := configure.SetPorts(&previousPorts); err != nil {
+			t.Errorf("restore ports: %v", err)
+		}
 		if err := configure.SetSetting(&previous); err != nil {
 			t.Errorf("restore setting: %v", err)
 		}
@@ -71,6 +82,33 @@ func TestGetPortsViewReportsSavedListenerScope(t *testing.T) {
 	}
 	if !strings.Contains(string(encoded), `"allowLANConn":true`) {
 		t.Fatalf("ports view omitted the listener scope: %s", encoded)
+	}
+}
+
+func TestGetPortsViewHidesLANProxyScopeWithoutAuthentication(t *testing.T) {
+	previousPorts := *configure.GetPortsNotNil()
+	previousSetting := *configure.GetSettingNotNil()
+	ports := previousPorts
+	ports.LocalAuthentication = configure.LocalAuthentication{}
+	if err := configure.SetPorts(&ports); err != nil {
+		t.Fatal(err)
+	}
+	setting := previousSetting
+	setting.PortSharing = true
+	if err := configure.SetSetting(&setting); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := configure.SetPorts(&previousPorts); err != nil {
+			t.Errorf("restore ports: %v", err)
+		}
+		if err := configure.SetSetting(&previousSetting); err != nil {
+			t.Errorf("restore setting: %v", err)
+		}
+	})
+
+	if GetPortsView().AllowLANConn {
+		t.Fatal("ports view reported LAN proxy access without authentication")
 	}
 }
 

@@ -125,7 +125,7 @@ func PortOccupied(syntax []string) (err error) {
 			}
 			occupiedErr := fmt.Errorf("port %d %w by %v (pid %v)", s.LocalAddress.Port, OccupiedErr, p.Name, p.PID)
 			codedErr := common.Coded("PORT_OCCUPIED", occupiedErr, map[string]interface{}{"port": s.LocalAddress.Port})
-			if configure.GetSettingNotNil().PortSharing {
+			if configure.GetSettingNotNil().PortSharing && configure.HasValidLocalAuthentication(configure.GetPortsNotNil().LocalAuthentication) {
 				// want to listen 0.0.0.0, which conflicts with all IPs
 				return codedErr
 			}
