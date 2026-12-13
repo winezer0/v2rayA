@@ -20,6 +20,15 @@ const ports = reactive({
   api: "0",
 });
 const services = ref<string[]>(["LoggerService"]);
+const inboundOptionsSupported = ref(false);
+const allowLocalHostAccess = ref(true);
+const localAuthentication = reactive({
+  enabled: false,
+  username: "",
+  password: "",
+  passwordConfigured: false,
+  clearPassword: false,
+});
 const supportedServices = ["HandlerService", "LoggerService", "StatsService"];
 const loading = ref(true);
 const backendReady = ref(false);
@@ -60,6 +69,17 @@ onMounted(async () => {
       ports[key] = String(key === "api" ? res.api.port : res[key]);
     }
     services.value = res.api.services ?? [];
+    if (
+      res.localAuthentication !== undefined &&
+      res.allowLocalHostAccess !== undefined
+    ) {
+      inboundOptionsSupported.value = true;
+      allowLocalHostAccess.value = res.allowLocalHostAccess;
+      localAuthentication.enabled = res.localAuthentication.enabled;
+      localAuthentication.username = res.localAuthentication.username;
+      localAuthentication.passwordConfigured =
+        res.localAuthentication.passwordConfigured;
+    }
     backendReady.value = true;
   } catch (err) {
     loadError.value = t("customAddressPort.saveFailed", {
@@ -70,6 +90,11 @@ onMounted(async () => {
     loading.value = false;
   }
 });
+
+function setLocalAuthenticationEnabled(enabled: boolean) {
+  localAuthentication.enabled = enabled;
+  if (enabled) localAuthentication.clearPassword = false;
+}
 
 async function save(event: Event) {
   if (
@@ -87,6 +112,17 @@ async function save(event: Event) {
       socks5WithPac: parseInt(ports.socks5WithPac),
       httpWithPac: parseInt(ports.httpWithPac),
       api: { port: parseInt(ports.api), services: services.value },
+      ...(inboundOptionsSupported.value
+        ? {
+            localAuthentication: {
+              enabled: localAuthentication.enabled,
+              username: localAuthentication.username,
+              password: localAuthentication.password,
+              clearPassword: localAuthentication.clearPassword,
+            },
+            allowLocalHostAccess: allowLocalHostAccess.value,
+          }
+        : {}),
     });
     emit("close", true);
   } catch (err) {
@@ -143,6 +179,85 @@ async function save(event: Event) {
                 closable-chips
                 :disabled="saving"
                 dir="ltr"
+              />
+            </v-col>
+            <v-col v-if="inboundOptionsSupported" cols="12">
+              <v-switch
+                :model-value="allowLocalHostAccess"
+                :label="t('customAddressPort.allowLocalHostAccess')"
+                color="primary"
+                hide-details
+                :disabled="saving"
+                @update:model-value="allowLocalHostAccess = Boolean($event)"
+              />
+              <div class="text-medium-emphasis md3-body-small ms-4">
+                {{ t("customAddressPort.allowLocalHostAccessHelp") }}
+              </div>
+            </v-col>
+            <v-col v-if="inboundOptionsSupported" cols="12">
+              <v-switch
+                :model-value="localAuthentication.enabled"
+                :label="t('customAddressPort.localAuthentication')"
+                color="primary"
+                hide-details
+                :disabled="saving"
+                @update:model-value="
+                  setLocalAuthenticationEnabled(Boolean($event))
+                "
+              />
+              <div class="text-medium-emphasis md3-body-small ms-4">
+                {{ t("customAddressPort.localAuthenticationHelp") }}
+              </div>
+            </v-col>
+            <template
+              v-if="inboundOptionsSupported && localAuthentication.enabled"
+            >
+              <v-col cols="12" sm="6">
+                <v-text-field
+                  v-model="localAuthentication.username"
+                  name="localAuthUsername"
+                  :label="t('customAddressPort.authUsername')"
+                  autocomplete="username"
+                  :required="localAuthentication.enabled"
+                  :disabled="saving"
+                  dir="ltr"
+                />
+              </v-col>
+              <v-col cols="12" sm="6">
+                <v-text-field
+                  v-model="localAuthentication.password"
+                  name="localAuthPassword"
+                  :label="t('customAddressPort.authPassword')"
+                  :placeholder="
+                    localAuthentication.passwordConfigured
+                      ? t('customAddressPort.passwordKeepPlaceholder')
+                      : ''
+                  "
+                  type="password"
+                  autocomplete="new-password"
+                  :required="!localAuthentication.passwordConfigured"
+                  :disabled="saving"
+                  dir="ltr"
+                  @update:model-value="
+                    localAuthentication.clearPassword = false
+                  "
+                />
+              </v-col>
+            </template>
+            <v-col
+              v-if="
+                inboundOptionsSupported &&
+                localAuthentication.passwordConfigured &&
+                !localAuthentication.enabled
+              "
+              cols="12"
+            >
+              <v-checkbox
+                v-model="localAuthentication.clearPassword"
+                :label="t('customAddressPort.clearSavedCredentials')"
+                color="primary"
+                hide-details
+                :disabled="saving"
               />
             </v-col>
           </v-row>

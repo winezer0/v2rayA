@@ -109,7 +109,8 @@ type DnsModuleConfig struct {
 	Upstreams       []UpstreamConfig  `json:"upstreams"`
 	Rules           []RuleConfig      `json:"rules"`
 	DefaultUpstream string            `json:"default_upstream,omitempty"`
-	// ProxyMap maps proxy tags (e.g. "proxy") to SOCKS5 proxy addresses (e.g. "127.0.0.1:20170").
+	// ProxyMap maps proxy tags (e.g. "proxy") to SOCKS5 addresses, either host:port or a URL
+	// such as "socks5://user:password@127.0.0.1:20170" when authentication is enabled.
 	// The DNS module connects to these SOCKS5 proxies when sending queries through tagged upstreams.
 	// If a tag is not found in this map, the module falls back to common defaults ("proxy" → "127.0.0.1:1080").
 	ProxyMap map[string]string `json:"proxy_map,omitempty"`

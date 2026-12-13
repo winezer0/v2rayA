@@ -3,10 +3,8 @@ package httpClient
 import (
 	"github.com/v2rayA/v2rayA/db/configure"
 	"github.com/v2rayA/v2rayA/kernel/v2ray"
-	"net"
 	"net/http"
 	"net/url"
-	"strconv"
 )
 
 func GetHttpClientWithProxy(proxyURL string) (client *http.Client, err error) {
@@ -23,11 +21,11 @@ func GetHttpClientWithProxy(proxyURL string) (client *http.Client, err error) {
 // including Docker with bridge or host networking.
 
 func GetHttpClientWithv2rayAProxy() (client *http.Client, err error) {
-	return GetHttpClientWithProxy("socks5://" + net.JoinHostPort("127.0.0.1", strconv.Itoa(configure.GetPortsNotNil().Socks5)))
+	return GetHttpClientWithProxy(configure.GetPortsNotNil().Socks5ProxyURL())
 }
 
 func GetHttpClientWithv2rayAPac() (client *http.Client, err error) {
-	return GetHttpClientWithProxy("http://" + net.JoinHostPort("127.0.0.1", strconv.Itoa(configure.GetPortsNotNil().HttpWithPac)))
+	return GetHttpClientWithProxy(configure.GetPortsNotNil().HttpWithPacProxyURL())
 }
 
 func GetHttpClientAutomatically() (c *http.Client) {

@@ -90,14 +90,9 @@ func New() *Configure {
 		ConnectedServers: make([]*NodeRef, 0),
 		Setting:          NewSetting(),
 		Accounts:         map[string]string{},
-		Ports: Ports{
-			Socks5:        20170,
-			Socks5WithPac: 0,
-			Http:          20171,
-			HttpWithPac:   20172,
-		},
-		RoutingA:        nil,
-		DomainsExcluded: nil,
+		Ports:            DefaultPorts(),
+		RoutingA:         nil,
+		DomainsExcluded:  nil,
 	}
 }
 func decode(b []byte) (result []byte) {
@@ -305,12 +300,8 @@ func GetPortsNotNil() *Ports {
 	p := new(Ports)
 	_ = db.Get("system", "ports", &p)
 	if p == nil {
-		p = new(Ports)
-		p.Socks5 = 20170
-		p.Http = 20171
-		p.Socks5WithPac = 0
-		p.HttpWithPac = 20172
-		p.Api = ApiPort{Port: 0}
+		defaults := DefaultPorts()
+		p = &defaults
 	}
 	return p
 }

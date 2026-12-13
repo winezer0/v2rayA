@@ -141,7 +141,7 @@ func NewTemplate(serverInfos []serverInfo, setting *configure.Setting) (t *Templ
 		})
 	}
 	t.setWhitelistRouting(whitelist)
-	if err = t.setCustomInboundLocalHostAccessRules(); err != nil {
+	if err = t.setLocalHostAccessRules(); err != nil {
 		return nil, err
 	}
 

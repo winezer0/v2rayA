@@ -90,7 +90,86 @@ describe("the ports dialog", () => {
     expect(noticeState.current?.text).toContain("unreachable");
   });
 
+<<<<<<< HEAD
   test("does not duplicate the custom inbound entry in port actions", async () => {
+=======
+  test("saves built-in access and authentication without reading the saved password", async () => {
+    api.getPorts.mockResolvedValue({
+      ...structuredClone(loaded),
+      allowLocalHostAccess: false,
+      localAuthentication: {
+        enabled: true,
+        username: "saved-user",
+        passwordConfigured: true,
+      },
+    });
+    const w = mountWithApp(PortsDialog);
+    await flushPromises();
+
+    expect(
+      w.get<HTMLInputElement>('input[name="localAuthUsername"]').element.value,
+    ).toBe("saved-user");
+    expect(
+      w.get<HTMLInputElement>('input[name="localAuthPassword"]').element.value,
+    ).toBe("");
+    expect(w.text()).not.toContain("server-side-secret");
+
+    await w
+      .get<HTMLInputElement>('input[name="localAuthUsername"]')
+      .setValue("updated-user");
+    w.findAllComponents({ name: "VSwitch" })[0].vm.$emit(
+      "update:modelValue",
+      true,
+    );
+    await w.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(api.putPorts).toHaveBeenCalledWith({
+      socks5: 20170,
+      http: 20171,
+      socks5WithPac: 1080,
+      httpWithPac: 20172,
+      api: { port: 23456, services: ["LoggerService", "StatsService"] },
+      allowLocalHostAccess: true,
+      localAuthentication: {
+        enabled: true,
+        username: "updated-user",
+        password: "",
+        clearPassword: false,
+      },
+    });
+  });
+
+  test("clears saved credentials only when authentication is disabled", async () => {
+    api.getPorts.mockResolvedValue({
+      ...structuredClone(loaded),
+      allowLocalHostAccess: true,
+      localAuthentication: {
+        enabled: false,
+        username: "saved-user",
+        passwordConfigured: true,
+      },
+    });
+    const w = mountWithApp(PortsDialog);
+    await flushPromises();
+    w.getComponent({ name: "VCheckbox" }).vm.$emit("update:modelValue", true);
+    await w.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(api.putPorts).toHaveBeenCalledWith(
+      expect.objectContaining({
+        localAuthentication: {
+          enabled: false,
+          username: "saved-user",
+          password: "",
+          clearPassword: true,
+        },
+      }),
+    );
+  });
+
+  test("opens the custom inbound dialog from ports", async () => {
+>>>>>>> 3d8ec032 (feat: configure local inbound authentication and host access)
     const w = mountWithApp(PortsDialog);
     await flushPromises();
     expect(w.findAll("button").map((button) => button.text())).not.toContain(

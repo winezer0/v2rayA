@@ -15,6 +15,7 @@ import type {
   DnsRule,
   DnsRulesResponse,
   Ports,
+  PortsUpdate,
   Setting,
   SettingResponse,
   TouchResponse,
@@ -152,7 +153,7 @@ export const getSetting = () =>
 export const putSetting = (setting: Partial<Setting>, o: RequestOptions = {}) =>
   call<unknown>({ url: "setting", method: "put", data: setting, ...o });
 export const getPorts = () => call<Ports>({ url: "ports", method: "get" });
-export const putPorts = (ports: Ports) =>
+export const putPorts = (ports: PortsUpdate) =>
   call<unknown>({ url: "ports", method: "put", data: ports });
 export const getCustomInbound = () =>
   call<{ inbounds: CustomInbound[] }>({ url: "customInbound", method: "get" });

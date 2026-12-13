@@ -142,26 +142,18 @@ func GetLinkLocalIPv6() (net.IP, error) {
 }
 
 func (t *Template) setInbound(setting *configure.Setting) error {
-	p := configure.GetPortsNotNil()
-	if p != nil {
-		t.Inbounds[0].Port = p.Socks5
-		t.Inbounds[1].Port = p.Http
-		t.Inbounds[2].Port = p.Socks5WithPac
-		t.Inbounds[3].Port = p.HttpWithPac
-		listenAddr := "127.0.0.1"
-		if t.Setting.PortSharing {
-			listenAddr = "0.0.0.0"
-		}
-		for i := range t.Inbounds {
-			t.Inbounds[i].Listen = listenAddr
+	ports := configure.GetPortsNotNil()
+	if ports.LocalAuthentication.Enabled {
+		if err := configure.ValidateLocalAuthentication(ports.LocalAuthentication.Username, ports.LocalAuthentication.Password); err != nil {
+			return fmt.Errorf("invalid local inbound authentication: %w", err)
 		}
 	}
-	// remove those inbounds with zero port number
-	for i := len(t.Inbounds) - 1; i >= 0; i-- {
-		if t.Inbounds[i].Port == 0 {
-			t.Inbounds = append(t.Inbounds[:i], t.Inbounds[i+1:]...)
-		}
+	listenAddr := "127.0.0.1"
+	if setting != nil && setting.PortSharing {
+		listenAddr = "0.0.0.0"
 	}
+	t.Inbounds = builtinProxyInbounds(*ports, listenAddr)
+
 	// Custom inbound listeners have per-inbound LAN binding. Global Port Sharing
 	// only affects the built-in proxy ports above.
 	customInbounds := configure.GetCustomInbounds()
@@ -179,12 +171,7 @@ func (t *Template) setInbound(setting *configure.Setting) error {
 		if ci.AllowLANConn {
 			listenAddr = "0.0.0.0"
 		}
-		ib := coreObj.Inbound{
-			Port:     ci.Port,
-			Protocol: ci.Protocol,
-			Listen:   listenAddr,
-			Tag:      ci.Tag,
-		}
+		ib := newInbound(ci.Protocol, ci.Tag, ci.Port, listenAddr, nil)
 		switch ci.Protocol {
 		case "socks":
 			ib.Settings = &coreObj.InboundSettings{UDP: true}
@@ -198,13 +185,11 @@ func (t *Template) setInbound(setting *configure.Setting) error {
 			ib.Settings = &coreObj.InboundSettings{Clients: []coreObj.VlessClient{{Id: ci.ClientID}}}
 		}
 		if (ci.Protocol == "socks" || ci.Protocol == "http") && (ci.Username != "" || ci.Password != "") {
-			if ib.Settings == nil {
-				ib.Settings = &coreObj.InboundSettings{}
-			}
-			// socks calls it "password", http "noauth"/accounts; both read the
-			// same account list.
-			ib.Settings.Auth = "password"
-			ib.Settings.Accounts = []coreObj.Account{{User: ci.Username, Pass: ci.Password}}
+			setInboundAuthentication(&ib, configure.LocalAuthentication{
+				Enabled:  true,
+				Username: ci.Username,
+				Password: ci.Password,
+			})
 		}
 		t.Inbounds = append(t.Inbounds, ib)
 
@@ -283,33 +268,92 @@ func (t *Template) setInbound(setting *configure.Setting) error {
 	return nil
 }
 
-// setCustomInboundLocalHostAccessRules prepends local-host blocks after all
-// other rules have been assembled so whitelist and fallback rules cannot
-// bypass the per-inbound access setting.
-func (t *Template) setCustomInboundLocalHostAccessRules() error {
-	var rules []coreObj.RoutingRule
-	var localHostIPs []string
+func builtinProxyInbounds(ports configure.Ports, listenAddr string) []coreObj.Inbound {
+	inbounds := make([]coreObj.Inbound, 0, 4)
+	for _, item := range builtinProxyInboundSpecs(ports) {
+		if item.port == 0 {
+			continue
+		}
+		var settings *coreObj.InboundSettings
+		if item.protocol == "socks" {
+			settings = &coreObj.InboundSettings{Auth: "noauth", UDP: true}
+		}
+		inbound := newInbound(item.protocol, item.tag, item.port, listenAddr, settings)
+		inbound.Sniffing.DestOverride = []string{"http", "tls"}
+		setInboundAuthentication(&inbound, ports.LocalAuthentication)
+		inbounds = append(inbounds, inbound)
+	}
+	return inbounds
+}
+
+type builtinProxyInboundSpec struct {
+	tag      string
+	protocol string
+	port     int
+}
+
+func builtinProxyInboundSpecs(ports configure.Ports) []builtinProxyInboundSpec {
+	return []builtinProxyInboundSpec{
+		{tag: "socks", protocol: "socks", port: ports.Socks5},
+		{tag: "http", protocol: "http", port: ports.Http},
+		{tag: "rule-socks", protocol: "socks", port: ports.Socks5WithPac},
+		{tag: "rule-http", protocol: "http", port: ports.HttpWithPac},
+	}
+}
+
+func newInbound(protocol, tag string, port int, listen string, settings *coreObj.InboundSettings) coreObj.Inbound {
+	return coreObj.Inbound{
+		Port:           port,
+		Protocol:       protocol,
+		Listen:         listen,
+		Settings:       settings,
+		StreamSettings: nil,
+		Tag:            tag,
+	}
+}
+
+func setInboundAuthentication(inbound *coreObj.Inbound, auth configure.LocalAuthentication) {
+	if !auth.Enabled {
+		return
+	}
+	if inbound.Settings == nil {
+		inbound.Settings = &coreObj.InboundSettings{}
+	}
+	inbound.Settings.Auth = "password"
+	inbound.Settings.Accounts = []coreObj.Account{{User: auth.Username, Pass: auth.Password}}
+}
+
+// setLocalHostAccessRules prepends blocks after all other rules are assembled,
+// so whitelists and the fallback route cannot bypass an inbound's policy.
+func (t *Template) setLocalHostAccessRules() error {
+	var inboundTags []string
+	ports := configure.GetPortsNotNil()
+	if !ports.AllowLocalHostAccess {
+		for _, inbound := range builtinProxyInboundSpecs(*ports) {
+			if inbound.port > 0 {
+				inboundTags = append(inboundTags, inbound.tag)
+			}
+		}
+	}
 	for _, ci := range configure.GetCustomInbounds() {
 		if ci.Port <= 0 || ci.AllowLocalHostAccess || !isCustomInboundProtocol(ci.Protocol) {
 			continue
 		}
-		if localHostIPs == nil {
-			var err error
-			localHostIPs, err = localHostDestinationIPs()
-			if err != nil {
-				return fmt.Errorf("cannot determine local host addresses for custom inbound %q: %w", ci.Tag, err)
-			}
-		}
-		rules = append(rules, coreObj.RoutingRule{
-			Type:        "field",
-			OutboundTag: "block",
-			InboundTag:  []string{ci.Tag},
-			IP:          localHostIPs,
-		})
+		inboundTags = append(inboundTags, ci.Tag)
 	}
-	if len(rules) > 0 {
-		t.Routing.Rules = append(rules, t.Routing.Rules...)
+	if len(inboundTags) == 0 {
+		return nil
 	}
+	localHostIPs, err := localHostDestinationIPs()
+	if err != nil {
+		return fmt.Errorf("cannot determine local host addresses for inbound access rules: %w", err)
+	}
+	t.Routing.Rules = append([]coreObj.RoutingRule{{
+		Type:        "field",
+		OutboundTag: "block",
+		InboundTag:  inboundTags,
+		IP:          localHostIPs,
+	}}, t.Routing.Rules...)
 	return nil
 }
 

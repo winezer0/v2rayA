@@ -53,7 +53,7 @@ func TestCustomInboundLANBindingIsPerInboundAndIndependentOfPortSharing(t *testi
 	}
 }
 
-func TestCustomInboundLocalHostAccessIsControlledByInboundTag(t *testing.T) {
+func TestCustomInboundLocalHostAccessRulesRemainInboundScoped(t *testing.T) {
 	previous := configure.GetCustomInbounds()
 	t.Cleanup(func() {
 		if err := configure.SetCustomInbounds(previous); err != nil {
@@ -78,7 +78,7 @@ func TestCustomInboundLocalHostAccessIsControlledByInboundTag(t *testing.T) {
 		IP:          []string{"192.0.2.1/32"},
 	}
 	tmpl.Routing.Rules = append([]coreObj.RoutingRule{whitelistRule}, tmpl.Routing.Rules...)
-	if err := tmpl.setCustomInboundLocalHostAccessRules(); err != nil {
+	if err := tmpl.setLocalHostAccessRules(); err != nil {
 		t.Fatal(err)
 	}
 	wantIPs, err := localHostDestinationIPs()

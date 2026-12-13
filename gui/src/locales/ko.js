@@ -322,7 +322,21 @@ export default {
     },
   },
   customAddressPort: {
+<<<<<<< HEAD
     title: "로컬 혼합 인바운드",
+=======
+    allowLocalHostAccess: "이 장치에 대한 접근 허용",
+    allowLocalHostAccessHelp:
+      "끄면 기본 SOCKS5 및 HTTP 인바운드는 이 장치의 루프백 및 네트워크 주소에 접근할 수 없습니다.",
+    localAuthentication: "사용자 이름/비밀번호 인증 사용",
+    localAuthenticationHelp:
+      "활성화된 모든 기본 SOCKS5 및 HTTP 인바운드에 적용됩니다. 저장된 비밀번호를 유지하려면 비워 두세요.",
+    authUsername: "인증 사용자 이름",
+    authPassword: "인증 비밀번호",
+    passwordKeepPlaceholder: "저장된 비밀번호를 유지하려면 비워 두세요",
+    clearSavedCredentials: "저장된 사용자 이름/비밀번호 삭제",
+    title: "포트",
+>>>>>>> 3d8ec032 (feat: configure local inbound authentication and host access)
     portSocks5: "SOCKS5 포트",
     portHttp: "HTTP 포트",
     portSocks5WithPac: "SOCKS5 포트(규칙 포함)",

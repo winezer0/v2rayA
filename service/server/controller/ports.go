@@ -3,7 +3,6 @@ package controller
 import (
 	"github.com/gin-gonic/gin"
 	"github.com/v2rayA/v2rayA/common"
-	"github.com/v2rayA/v2rayA/db/configure"
 	"github.com/v2rayA/v2rayA/server/service"
 )
 
@@ -13,13 +12,13 @@ func PutPorts(ctx *gin.Context) {
 		return
 	}
 	defer release()
-	var data configure.Ports
+	var data service.PortsUpdate
 	err := ctx.ShouldBindJSON(&data)
 	if err != nil {
 		common.ResponseError(ctx, badRequest("ports", "request body is not a valid ports object"))
 		return
 	}
-	err = service.SetPorts(&data)
+	err = service.UpdatePorts(data)
 	if err != nil {
 		common.ResponseError(ctx, logError(err))
 		return
@@ -28,5 +27,5 @@ func PutPorts(ctx *gin.Context) {
 }
 
 func GetPorts(ctx *gin.Context) {
-	common.ResponseSuccess(ctx, service.GetPorts())
+	common.ResponseSuccess(ctx, service.GetPortsView())
 }

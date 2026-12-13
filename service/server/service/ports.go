@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"strconv"
+	"strings"
 
 	"github.com/go-leo/slicex"
 	"github.com/v2rayA/v2rayA/common"
@@ -12,14 +13,100 @@ import (
 	"github.com/v2rayA/v2rayA/kernel/v2ray"
 )
 
+type LocalAuthenticationUpdate struct {
+	Enabled       *bool   `json:"enabled"`
+	Username      *string `json:"username"`
+	Password      *string `json:"password"`
+	ClearPassword bool    `json:"clearPassword"`
+}
+
+type PortsUpdate struct {
+	Socks5               int                        `json:"socks5"`
+	Http                 int                        `json:"http"`
+	Socks5WithPac        int                        `json:"socks5WithPac"`
+	HttpWithPac          int                        `json:"httpWithPac"`
+	Api                  configure.ApiPort          `json:"api"`
+	LocalAuthentication  *LocalAuthenticationUpdate `json:"localAuthentication"`
+	AllowLocalHostAccess *bool                      `json:"allowLocalHostAccess"`
+}
+
+type LocalAuthenticationView struct {
+	Enabled            bool   `json:"enabled"`
+	Username           string `json:"username"`
+	PasswordConfigured bool   `json:"passwordConfigured"`
+}
+
+type PortsView struct {
+	Socks5               int                     `json:"socks5"`
+	Http                 int                     `json:"http"`
+	Socks5WithPac        int                     `json:"socks5WithPac"`
+	HttpWithPac          int                     `json:"httpWithPac"`
+	Api                  configure.ApiPort       `json:"api"`
+	LocalAuthentication  LocalAuthenticationView `json:"localAuthentication"`
+	AllowLocalHostAccess bool                    `json:"allowLocalHostAccess"`
+}
+
 func GetPorts() configure.Ports {
 	p := configure.GetPortsNotNil()
 	return *p
 }
 
+func GetPortsView() PortsView {
+	ports := GetPorts()
+	return PortsView{
+		Socks5:        ports.Socks5,
+		Http:          ports.Http,
+		Socks5WithPac: ports.Socks5WithPac,
+		HttpWithPac:   ports.HttpWithPac,
+		Api:           ports.Api,
+		LocalAuthentication: LocalAuthenticationView{
+			Enabled:            ports.LocalAuthentication.Enabled,
+			Username:           ports.LocalAuthentication.Username,
+			PasswordConfigured: ports.LocalAuthentication.Password != "",
+		},
+		AllowLocalHostAccess: ports.AllowLocalHostAccess,
+	}
+}
+
+func UpdatePorts(update PortsUpdate) error {
+	ports := GetPorts()
+	ports.Socks5 = update.Socks5
+	ports.Http = update.Http
+	ports.Socks5WithPac = update.Socks5WithPac
+	ports.HttpWithPac = update.HttpWithPac
+	ports.Api = update.Api
+	if update.AllowLocalHostAccess != nil {
+		ports.AllowLocalHostAccess = *update.AllowLocalHostAccess
+	}
+	if auth := update.LocalAuthentication; auth != nil {
+		if auth.Enabled != nil {
+			ports.LocalAuthentication.Enabled = *auth.Enabled
+		}
+		if auth.Username != nil {
+			ports.LocalAuthentication.Username = *auth.Username
+		}
+		if auth.Password != nil && *auth.Password != "" {
+			if auth.ClearPassword {
+				return common.Coded("LOCAL_AUTH_INVALID", errors.New("password cannot be replaced and cleared in the same request"), nil)
+			}
+			ports.LocalAuthentication.Password = *auth.Password
+		} else if auth.ClearPassword {
+			ports.LocalAuthentication.Password = ""
+		}
+	}
+	return SetPorts(&ports)
+}
+
 func SetPorts(ports *configure.Ports) (err error) {
 	origin := GetPorts()
 	previous := origin
+	localAuthentication := ports.LocalAuthentication
+	localAuthentication.Username = strings.TrimSpace(localAuthentication.Username)
+	if localAuthentication.Enabled {
+		if e := configure.ValidateLocalAuthentication(localAuthentication.Username, localAuthentication.Password); e != nil {
+			return common.Coded("LOCAL_AUTH_INVALID", e, nil)
+		}
+	}
 	set := map[int]struct{}{}
 	for _, port := range []int{
 		ports.Socks5,
@@ -72,6 +159,8 @@ func SetPorts(ports *configure.Ports) (err error) {
 		// logger service is required
 		origin.Api.Services = slicex.Uniq(append(origin.Api.Services, "LoggerService"))
 	}
+	origin.LocalAuthentication = localAuthentication
+	origin.AllowLocalHostAccess = ports.AllowLocalHostAccess
 	if err = v2ray.PortOccupied(detectSyntax); err != nil {
 		return err
 	}

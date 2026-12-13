@@ -7,6 +7,8 @@ import (
 	"io"
 	"log"
 	"net"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/miekg/dns"
@@ -15,7 +17,7 @@ import (
 // ProxyAddrResolver is a function type that resolves a proxy tag to a
 // SOCKS5/HTTP proxy address. This allows external code (e.g., v2rayA's
 // process manager) to provide the proxy address lookup logic.
-// Returns the proxy address (e.g., "127.0.0.1:1080") or empty string
+// Returns the proxy address (e.g., "127.0.0.1:1080" or "socks5://user:pass@127.0.0.1:1080") or empty string
 // if the tag is unknown.
 type ProxyAddrResolver func(proxyTag string) string
 
@@ -251,6 +253,8 @@ func (m *UpstreamManager) exchangeViaProxy(upstream *UpstreamInstance, query *Dn
 		}
 		return m.Exchange(directUpstream, query)
 	}
+	proxyConnectionAddr := proxyAddr
+	proxyAddr = redactSocks5ProxyAddress(proxyAddr)
 
 	// Build DNS query message.
 	msg := new(dns.Msg)
@@ -270,7 +274,7 @@ func (m *UpstreamManager) exchangeViaProxy(upstream *UpstreamInstance, query *Dn
 
 	// Exchange via SOCKS5 proxy (DNS over TCP).
 	start := time.Now()
-	resp, err := m.exchangeViaSocks5(proxyAddr, upstream.Addr, msg)
+	resp, err := m.exchangeViaSocks5(proxyConnectionAddr, upstream.Addr, msg)
 	rtt := time.Since(start)
 
 	if err != nil {
@@ -280,7 +284,7 @@ func (m *UpstreamManager) exchangeViaProxy(upstream *UpstreamInstance, query *Dn
 		// Retry once
 		time.Sleep(100 * time.Millisecond)
 		start = time.Now()
-		resp, err = m.exchangeViaSocks5(proxyAddr, upstream.Addr, msg)
+		resp, err = m.exchangeViaSocks5(proxyConnectionAddr, upstream.Addr, msg)
 		rtt = time.Since(start)
 
 		if err != nil {
@@ -340,72 +344,20 @@ func (m *UpstreamManager) exchangeViaProxy(upstream *UpstreamInstance, query *Dn
 // It implements the SOCKS5 protocol to establish a connection through
 // the proxy, then sends the DNS query over TCP.
 func (m *UpstreamManager) exchangeViaSocks5(proxyAddr, targetAddr string, msg *dns.Msg) (*dns.Msg, error) {
-	// Establish TCP connection to the SOCKS5 proxy.
-	conn, err := net.DialTimeout("tcp", proxyAddr, 5*time.Second)
+	proxy, err := parseSocks5ProxyAddress(proxyAddr)
+	if err != nil {
+		return nil, err
+	}
+	conn, err := net.DialTimeout("tcp", proxy.address, 5*time.Second)
 	if err != nil {
 		return nil, fmt.Errorf("socks5 dial: %w", err)
 	}
 	defer conn.Close()
-
-	// SOCKS5 handshake: send greeting (no auth)
-	_, err = conn.Write([]byte{0x05, 0x01, 0x00})
-	if err != nil {
-		return nil, fmt.Errorf("socks5 greeting: %w", err)
+	if err := conn.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		return nil, fmt.Errorf("socks5 deadline: %w", err)
 	}
-
-	// Read server response
-	buf := make([]byte, 2)
-	if _, err := conn.Read(buf); err != nil {
-		return nil, fmt.Errorf("socks5 greeting response: %w", err)
-	}
-	if buf[0] != 0x05 {
-		return nil, fmt.Errorf("socks5: invalid version: %d", buf[0])
-	}
-
-	// Parse target host and port for SOCKS5 request.
-	host, portStr, err := net.SplitHostPort(targetAddr)
-	if err != nil {
-		host = targetAddr
-		portStr = "53"
-	}
-	port := 53
-	if p, err := net.LookupPort("tcp", portStr); err == nil {
-		port = p
-	}
-
-	// Build SOCKS5 connect request (ATYP: 0x01 for IPv4, 0x03 for domain)
-	var req []byte
-	ip := net.ParseIP(host)
-	if ip != nil {
-		if ip4 := ip.To4(); ip4 != nil {
-			// IPv4
-			req = []byte{0x05, 0x01, 0x00, 0x01}
-			req = append(req, ip4...)
-		} else {
-			// IPv6
-			req = []byte{0x05, 0x01, 0x00, 0x04}
-			req = append(req, ip.To16()...)
-		}
-	} else {
-		// Domain name
-		req = []byte{0x05, 0x01, 0x00, 0x03}
-		req = append(req, byte(len(host)))
-		req = append(req, []byte(host)...)
-	}
-	req = append(req, byte(port>>8), byte(port))
-
-	if _, err := conn.Write(req); err != nil {
-		return nil, fmt.Errorf("socks5 connect request: %w", err)
-	}
-
-	// Read SOCKS5 response
-	respBuf := make([]byte, 256)
-	n, err := conn.Read(respBuf)
-	if err != nil {
-		return nil, fmt.Errorf("socks5 connect response: %w", err)
-	}
-	if n < 2 || respBuf[0] != 0x05 || respBuf[1] != 0x00 {
-		return nil, fmt.Errorf("socks5 connect failed: version=%d status=%d", respBuf[0], respBuf[1])
+	if err := socks5Connect(conn, targetAddr, proxy.username, proxy.password); err != nil {
+		return nil, err
 	}
 
 	// DNS over TCP: prepend length prefix.
@@ -420,13 +372,17 @@ func (m *UpstreamManager) exchangeViaSocks5(proxyAddr, targetAddr string, msg *d
 	copy(tcpMsg[2:], packed)
 
 	// Send DNS query.
-	conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
-	if _, err := conn.Write(tcpMsg); err != nil {
+	if err := conn.SetWriteDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		return nil, fmt.Errorf("socks5 write deadline: %w", err)
+	}
+	if err := writeSocks5(conn, tcpMsg); err != nil {
 		return nil, fmt.Errorf("dns write via socks5: %w", err)
 	}
 
 	// Read DNS response (TCP length-prefixed).
-	conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	if err := conn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		return nil, fmt.Errorf("socks5 read deadline: %w", err)
+	}
 
 	// Read the 2-byte length prefix.
 	if _, err := io.ReadFull(conn, tcpMsg[:2]); err != nil {
@@ -450,6 +406,148 @@ func (m *UpstreamManager) exchangeViaSocks5(proxyAddr, targetAddr string, msg *d
 	}
 
 	return dnsResp, nil
+}
+
+type socks5ProxyAddress struct {
+	address  string
+	username string
+	password string
+}
+
+func parseSocks5ProxyAddress(value string) (socks5ProxyAddress, error) {
+	if !strings.Contains(value, "://") {
+		host, port, err := net.SplitHostPort(value)
+		if err != nil || host == "" || port == "" {
+			return socks5ProxyAddress{}, fmt.Errorf("invalid SOCKS5 proxy address")
+		}
+		return socks5ProxyAddress{address: net.JoinHostPort(host, port)}, nil
+	}
+	u, err := url.Parse(value)
+	if err != nil || u.Scheme != "socks5" || u.Hostname() == "" || u.Port() == "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+		return socks5ProxyAddress{}, fmt.Errorf("invalid SOCKS5 proxy URL")
+	}
+	proxy := socks5ProxyAddress{address: net.JoinHostPort(u.Hostname(), u.Port())}
+	if u.User != nil {
+		proxy.username = u.User.Username()
+		var hasPassword bool
+		proxy.password, hasPassword = u.User.Password()
+		if !hasPassword || proxy.username == "" || proxy.password == "" || strings.ContainsAny(proxy.username, ":\x00") || strings.ContainsRune(proxy.password, '\x00') || len(proxy.username) > 255 || len(proxy.password) > 255 {
+			return socks5ProxyAddress{}, fmt.Errorf("invalid SOCKS5 proxy credentials")
+		}
+	}
+	return proxy, nil
+}
+
+func redactSocks5ProxyAddress(value string) string {
+	proxy, err := parseSocks5ProxyAddress(value)
+	if err != nil {
+		return "[invalid SOCKS5 proxy]"
+	}
+	return proxy.address
+}
+
+func socks5Connect(conn net.Conn, targetAddr, username, password string) error {
+	method := byte(0x00)
+	if username != "" || password != "" {
+		if username == "" || password == "" || strings.ContainsAny(username, ":\x00") || strings.ContainsRune(password, '\x00') || len(username) > 255 || len(password) > 255 {
+			return fmt.Errorf("invalid SOCKS5 proxy credentials")
+		}
+		method = 0x02
+	}
+	if err := writeSocks5(conn, []byte{0x05, 0x01, method}); err != nil {
+		return fmt.Errorf("socks5 greeting: %w", err)
+	}
+	var greeting [2]byte
+	if _, err := io.ReadFull(conn, greeting[:]); err != nil {
+		return fmt.Errorf("socks5 greeting response: %w", err)
+	}
+	if greeting[0] != 0x05 || greeting[1] != method {
+		return fmt.Errorf("socks5 authentication method rejected: version=%d method=%d", greeting[0], greeting[1])
+	}
+	if method == 0x02 {
+		auth := []byte{0x01, byte(len(username))}
+		auth = append(auth, username...)
+		auth = append(auth, byte(len(password)))
+		auth = append(auth, password...)
+		if err := writeSocks5(conn, auth); err != nil {
+			return fmt.Errorf("socks5 authentication: %w", err)
+		}
+		if _, err := io.ReadFull(conn, greeting[:]); err != nil {
+			return fmt.Errorf("socks5 authentication response: %w", err)
+		}
+		if greeting[0] != 0x01 || greeting[1] != 0x00 {
+			return fmt.Errorf("socks5 authentication failed")
+		}
+	}
+
+	host, portStr, err := net.SplitHostPort(targetAddr)
+	if err != nil {
+		host, portStr = targetAddr, "53"
+	}
+	port := 53
+	if p, err := net.LookupPort("tcp", portStr); err == nil {
+		port = p
+	}
+	req := []byte{0x05, 0x01, 0x00}
+	if ip := net.ParseIP(host); ip != nil {
+		if ip4 := ip.To4(); ip4 != nil {
+			req = append(req, 0x01)
+			req = append(req, ip4...)
+		} else {
+			req = append(req, 0x04)
+			req = append(req, ip.To16()...)
+		}
+	} else {
+		if len(host) == 0 || len(host) > 255 {
+			return fmt.Errorf("invalid SOCKS5 target host")
+		}
+		req = append(req, 0x03, byte(len(host)))
+		req = append(req, host...)
+	}
+	req = append(req, byte(port>>8), byte(port))
+	if err := writeSocks5(conn, req); err != nil {
+		return fmt.Errorf("socks5 connect request: %w", err)
+	}
+	var connectResponse [4]byte
+	if _, err := io.ReadFull(conn, connectResponse[:]); err != nil {
+		return fmt.Errorf("socks5 connect response: %w", err)
+	}
+	if connectResponse[0] != 0x05 || connectResponse[1] != 0x00 {
+		return fmt.Errorf("socks5 connect failed: version=%d status=%d", connectResponse[0], connectResponse[1])
+	}
+	var addressLength int
+	switch connectResponse[3] {
+	case 0x01:
+		addressLength = net.IPv4len
+	case 0x04:
+		addressLength = net.IPv6len
+	case 0x03:
+		var length [1]byte
+		if _, err := io.ReadFull(conn, length[:]); err != nil {
+			return fmt.Errorf("socks5 connect response address: %w", err)
+		}
+		addressLength = int(length[0])
+	default:
+		return fmt.Errorf("socks5 connect response has invalid address type %d", connectResponse[3])
+	}
+	if _, err := io.CopyN(io.Discard, conn, int64(addressLength+2)); err != nil {
+		return fmt.Errorf("socks5 connect response address: %w", err)
+	}
+	return nil
+}
+
+func writeSocks5(conn net.Conn, data []byte) error {
+	for len(data) > 0 {
+		n, err := conn.Write(data)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return io.ErrShortWrite
+		}
+		data = data[n:]
+	}
+	return nil
 }
 
 // resolveProxyAddr resolves a proxy tag to a SOCKS5 proxy address.

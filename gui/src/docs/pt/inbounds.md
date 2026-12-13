@@ -25,3 +25,6 @@ A tag é o nome da entrada na configuração do núcleo e nas condições `inbou
 ## Docker e mapeamento de portas
 
 Em um contêiner iniciado com `--network=host`, as entradas e o proxy transparente atuam no host. Com a rede em modo bridge, publique a porta 2017 e as portas de entrada que você usa; ative Compartilhamento de portas para as entradas integradas e a opção LAN em cada entrada personalizada que quiser expor. Nesse caso, o proxy transparente vê apenas o contêiner. O v2rayA não consegue determinar se uma porta mapeada está livre no host.
+## Autenticação e acesso local dos inbounds integrados
+
+Em **Configurações → Portas**, defina um usuário e uma senha para todos os inbounds integrados SOCKS5 e HTTP ativos, incluindo as portas com regras. A senha salva nunca é exibida; deixe o campo vazio para mantê-la. Para removê-la, desative a autenticação e selecione a opção de remoção. **Permitir acesso a este dispositivo** controla se esses inbounds podem acessar os endereços de loopback e de rede do dispositivo. A opção vem ativada para preservar o comportamento existente. **Compartilhamento de portas** continua controlando se os inbounds integrados aceitam conexões pela LAN.

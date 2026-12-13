@@ -328,7 +328,21 @@ export default {
     },
   },
   customAddressPort: {
+<<<<<<< HEAD
     title: "Entrada mista local",
+=======
+    allowLocalHostAccess: "Permitir acesso a este dispositivo",
+    allowLocalHostAccessHelp:
+      "Desativado, os inbounds integrados SOCKS5 e HTTP não podem acessar os endereços de loopback ou de rede deste dispositivo.",
+    localAuthentication: "Ativar autenticação por usuário e senha",
+    localAuthenticationHelp:
+      "Aplica-se a todos os inbounds integrados SOCKS5 e HTTP ativos. Deixe a senha salva em branco para mantê-la.",
+    authUsername: "Usuário de autenticação",
+    authPassword: "Senha de autenticação",
+    passwordKeepPlaceholder: "Deixe em branco para manter a senha salva",
+    clearSavedCredentials: "Remover usuário e senha salvos",
+    title: "Portas",
+>>>>>>> 3d8ec032 (feat: configure local inbound authentication and host access)
     portSocks5: "Porta do SOCKS5",
     portHttp: "Porta do HTTP",
     portSocks5WithPac: "Porta do SOCKS5 (com regras)",

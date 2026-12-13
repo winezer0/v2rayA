@@ -14,7 +14,7 @@ An inbound is a port on which the core accepts connections from applications or 
 | HTTP with rules   | `20172` | the rule port's mode                                               |
 | API               | random  | the core's own API, used by v2rayA for statistics and the balancer |
 
-Built-in proxy inbounds listen on `127.0.0.1`. **Port Sharing** (Settings → Proxy) controls LAN access to those built-in ports only. Every custom inbound has its own LAN listener setting and defaults to `127.0.0.1`; the API port stays on loopback. On a network you do not trust, require credentials on custom SOCKS/HTTP inbounds and close the built-in SOCKS and HTTP ports, which take no password, or block them in the firewall.
+Built-in proxy inbounds listen on `127.0.0.1`. **Port Sharing** (Settings → Proxy) controls LAN access to those built-in ports only. Every custom inbound has its own LAN listener setting and defaults to `127.0.0.1`; the API port stays on loopback. On a network you do not trust, require credentials on custom SOCKS/HTTP inbounds and close the built-in SOCKS and HTTP ports, when authentication is disabled, or block them in the firewall.
 
 ## Custom inbounds
 
@@ -25,3 +25,6 @@ The tag is the inbound's name in the core configuration and in `inboundTag(...)`
 ## Docker and port mapping
 
 In a container started with `--network=host` the inbounds and the transparent proxy act on the host. With bridge networking, publish port 2017 and the inbound ports you use; turn on Port Sharing for built-in ports and enable LAN listening on each custom inbound you want to expose. The transparent proxy then only sees the container. v2rayA cannot tell whether a mapped port is free on the host.
+## Built-in authentication and local access
+
+In **Settings → Ports**, one optional username and password can protect all enabled built-in SOCKS5 and HTTP inbounds, including the rule ports. The saved password is never shown; leave the password field blank to keep it, or disable authentication and select the clear option to remove it. **Allow access to this device** controls whether those inbounds can reach this device's loopback and network addresses. It is enabled by default to preserve existing behavior. **Port Sharing** still controls whether built-in inbounds listen on the LAN.

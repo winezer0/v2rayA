@@ -117,6 +117,22 @@ export interface Ports {
   socks5WithPac: number;
   httpWithPac: number;
   api: { port: number; services: string[] };
+  /** Missing on services predating built-in inbound options. */
+  localAuthentication?: {
+    enabled: boolean;
+    username: string;
+    passwordConfigured: boolean;
+  };
+  allowLocalHostAccess?: boolean;
+}
+
+export interface PortsUpdate extends Omit<Ports, "localAuthentication"> {
+  localAuthentication?: {
+    enabled: boolean;
+    username: string;
+    password: string;
+    clearPassword: boolean;
+  };
 }
 
 /** configure.CustomInbound */

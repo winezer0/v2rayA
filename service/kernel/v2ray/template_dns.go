@@ -186,10 +186,11 @@ func (t *Template) generateDnsModuleConfig(serverInfos []serverInfo) error {
 	listenAddr := dnsModuleListenAddr(setting)
 
 	// 获取 SOCKS 入站端口（用于 proxy_map）
-	socksPort := 20170
-	if p := configure.GetPortsNotNil(); p != nil && p.Socks5 > 0 {
-		socksPort = p.Socks5
+	proxyPorts := *configure.GetPortsNotNil()
+	if proxyPorts.Socks5 == 0 {
+		proxyPorts.Socks5 = 20170
 	}
+	socksProxyURL := proxyPorts.Socks5ProxyURL()
 
 	// 读取当前系统 DNS（保存原始配置，用于 v2raya-core 的 bootstrap 解析）。
 	// 此时 /etc/resolv.conf 尚未被劫持，读取的是真实的系统 DNS。
@@ -329,7 +330,7 @@ func (t *Template) generateDnsModuleConfig(serverInfos []serverInfo) error {
 		// 构建 proxy_map：为每个非直连的出站标签创建 SOCKS5 映射
 		if outboundTag != "direct" && outboundTag != "block" {
 			if _, exists := proxyMap[outboundTag]; !exists {
-				proxyMap[outboundTag] = fmt.Sprintf("127.0.0.1:%d", socksPort)
+				proxyMap[outboundTag] = socksProxyURL
 			}
 		}
 

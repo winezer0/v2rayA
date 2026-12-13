@@ -3,12 +3,11 @@ package report
 import (
 	"fmt"
 	"github.com/v2rayA/v2rayA/common/httpClient"
-	"github.com/v2rayA/v2rayA/kernel/v2ray"
 	"github.com/v2rayA/v2rayA/db/configure"
+	"github.com/v2rayA/v2rayA/kernel/v2ray"
 	"io"
 	"net"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -26,7 +25,7 @@ func (r *CurlReporter) PresetPortReport() (ok bool, report string) {
 	if ports.Socks5 == 0 {
 		return false, "Preset HTTP Port is closed"
 	}
-	cli, err := httpClient.GetHttpClientWithProxy("socks5://" + net.JoinHostPort("127.0.0.1", strconv.Itoa(ports.Socks5)))
+	cli, err := httpClient.GetHttpClientWithProxy(ports.Socks5ProxyURL())
 	if err != nil {
 		return false, err.Error()
 	}
