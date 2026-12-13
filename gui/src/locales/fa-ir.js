@@ -321,9 +321,6 @@ export default {
     },
   },
   customAddressPort: {
-<<<<<<< HEAD
-    title: "ورودی ترکیبی محلی",
-=======
     allowLocalHostAccess: "اجازه دسترسی به این دستگاه",
     allowLocalHostAccessHelp:
       "وقتی خاموش باشد، ورودی‌های داخلی SOCKS5 و HTTP نمی‌توانند به نشانی‌های loopback یا شبکهٔ این دستگاه دسترسی پیدا کنند.",
@@ -334,8 +331,7 @@ export default {
     authPassword: "گذرواژه",
     passwordKeepPlaceholder: "برای نگه‌داشتن گذرواژهٔ ذخیره‌شده خالی بگذارید",
     clearSavedCredentials: "حذف نام کاربری و گذرواژهٔ ذخیره‌شده",
-    title: "پورت‌ها",
->>>>>>> 3d8ec032 (feat: configure local inbound authentication and host access)
+    title: "ورودی ترکیبی محلی",
     portSocks5: "پورت SOCKS5",
     portHttp: "پورت HTTP",
     portSocks5WithPac: "پورت SOCKS5 (با قانون)",

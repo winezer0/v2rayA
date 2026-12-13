@@ -324,9 +324,6 @@ export default {
     },
   },
   customAddressPort: {
-<<<<<<< HEAD
-    title: "Локальный смешанный вход",
-=======
     allowLocalHostAccess: "Разрешить доступ к этому устройству",
     allowLocalHostAccessHelp:
       "Если выключено, встроенные входы SOCKS5 и HTTP не смогут обращаться к loopback- и сетевым адресам этого устройства.",
@@ -337,8 +334,7 @@ export default {
     authPassword: "Пароль",
     passwordKeepPlaceholder: "Оставьте пустым, чтобы сохранить текущий пароль",
     clearSavedCredentials: "Удалить сохранённые имя пользователя и пароль",
-    title: "Порты",
->>>>>>> 3d8ec032 (feat: configure local inbound authentication and host access)
+    title: "Локальный смешанный вход",
     portSocks5: "Порт SOCKS5",
     portHttp: "Порт HTTP",
     portSocks5WithPac: "Порт SOCKS5 (с правилами)",

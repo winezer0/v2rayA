@@ -315,9 +315,6 @@ export default {
     },
   },
   customAddressPort: {
-<<<<<<< HEAD
-    title: "本地混合入站",
-=======
     allowLocalHostAccess: "允许访问本机服务",
     allowLocalHostAccessHelp:
       "关闭后，内置 SOCKS5 和 HTTP 入站无法访问本设备的回环地址和网卡地址。",
@@ -328,8 +325,7 @@ export default {
     authPassword: "认证密码",
     passwordKeepPlaceholder: "留空以保留已保存的密码",
     clearSavedCredentials: "删除已保存的用户名和密码",
-    title: "端口",
->>>>>>> 3d8ec032 (feat: configure local inbound authentication and host access)
+    title: "本地混合入站",
     portSocks5: "socks5端口",
     portHttp: "http端口",
     portSocks5WithPac: "socks5端口(带分流规则)",

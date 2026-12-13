@@ -90,9 +90,6 @@ describe("the ports dialog", () => {
     expect(noticeState.current?.text).toContain("unreachable");
   });
 
-<<<<<<< HEAD
-  test("does not duplicate the custom inbound entry in port actions", async () => {
-=======
   test("saves built-in access and authentication without reading the saved password", async () => {
     api.getPorts.mockResolvedValue({
       ...structuredClone(loaded),
@@ -168,8 +165,7 @@ describe("the ports dialog", () => {
     );
   });
 
-  test("opens the custom inbound dialog from ports", async () => {
->>>>>>> 3d8ec032 (feat: configure local inbound authentication and host access)
+  test("does not duplicate the custom inbound entry in port actions", async () => {
     const w = mountWithApp(PortsDialog);
     await flushPromises();
     expect(w.findAll("button").map((button) => button.text())).not.toContain(

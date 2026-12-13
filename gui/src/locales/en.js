@@ -324,9 +324,6 @@ export default {
     },
   },
   customAddressPort: {
-<<<<<<< HEAD
-    title: "Local Mixed Inbound",
-=======
     allowLocalHostAccess: "Allow access to this device",
     allowLocalHostAccessHelp:
       "When off, the built-in SOCKS5 and HTTP inbounds cannot reach loopback or network addresses on this device.",
@@ -337,8 +334,7 @@ export default {
     authPassword: "Password",
     passwordKeepPlaceholder: "Leave blank to keep the saved password",
     clearSavedCredentials: "Remove saved username/password",
-    title: "Ports",
->>>>>>> 3d8ec032 (feat: configure local inbound authentication and host access)
+    title: "Local Mixed Inbound",
     portSocks5: "Port of SOCKS5",
     portHttp: "Port of HTTP",
     portSocks5WithPac: "Port of SOCKS5(with Rule)",
