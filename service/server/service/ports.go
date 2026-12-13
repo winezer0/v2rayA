@@ -44,6 +44,7 @@ type PortsView struct {
 	Api                  configure.ApiPort       `json:"api"`
 	LocalAuthentication  LocalAuthenticationView `json:"localAuthentication"`
 	AllowLocalHostAccess bool                    `json:"allowLocalHostAccess"`
+	AllowLANConn         bool                    `json:"allowLANConn"`
 }
 
 func GetPorts() configure.Ports {
@@ -53,6 +54,7 @@ func GetPorts() configure.Ports {
 
 func GetPortsView() PortsView {
 	ports := GetPorts()
+	setting := GetSetting()
 	return PortsView{
 		Socks5:        ports.Socks5,
 		Http:          ports.Http,
@@ -65,6 +67,7 @@ func GetPortsView() PortsView {
 			PasswordConfigured: ports.LocalAuthentication.Password != "",
 		},
 		AllowLocalHostAccess: ports.AllowLocalHostAccess,
+		AllowLANConn:         setting.PortSharing,
 	}
 }
 

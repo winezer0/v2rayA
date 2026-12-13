@@ -10,6 +10,7 @@ import en from "@/locales/en";
 const api = vi.hoisted(() => ({
   getOutbounds: vi.fn(),
   postCustomInbound: vi.fn(),
+  putCustomInbound: vi.fn(),
 }));
 vi.mock("@/api", () => api);
 
@@ -22,6 +23,7 @@ beforeEach(() => {
   closeAllNotices();
   api.getOutbounds.mockResolvedValue({ outbounds: ["PROXY", "OTHER"] });
   api.postCustomInbound.mockResolvedValue(undefined);
+  api.putCustomInbound.mockResolvedValue(undefined);
 });
 afterEach(() => {
   closeAllDialogs();
@@ -35,6 +37,53 @@ function select(w: VueWrapper, label: string, value: string) {
 }
 
 describe("the custom inbound dialog", () => {
+  test("prefills an inbound and updates it without changing its VMess ID", async () => {
+    const inbound = {
+      tag: "vmess-home",
+      protocol: "vmess" as const,
+      port: 2027,
+      clientId: "26a59650-f7e4-4466-a63d-64737de720b0",
+      outbound: "OTHER",
+      outboundType: "direct",
+      routingARules: "",
+      username: "",
+      password: "",
+    };
+    const w = mountWithApp(CustomInboundDialog, { props: { inbound } });
+    await flushPromises();
+
+    expect(w.get<HTMLInputElement>('input[name="tag"]').element.value).toBe(
+      "vmess-home",
+    );
+    expect(w.get<HTMLInputElement>('input[name="tag"]').element.disabled).toBe(
+      true,
+    );
+    expect(
+      w
+        .findAllComponents({ name: "VSelect" })
+        .find((select) => select.props("label") === en.customInbound.protocol)
+        ?.props("disabled"),
+    ).toBe(true);
+    expect(w.get<HTMLInputElement>('input[name="port"]').element.value).toBe(
+      "2027",
+    );
+    await w.get('input[name="port"]').setValue("2030");
+    await w.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(api.putCustomInbound).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tag: "vmess-home",
+        protocol: "vmess",
+        port: 2030,
+        clientId: inbound.clientId,
+        outbound: "OTHER",
+      }),
+    );
+    expect(api.postCustomInbound).not.toHaveBeenCalled();
+    expect(w.emitted("close")).toEqual([[true]]);
+  });
+
   test("shows local-host access guidance from a question-mark help button", async () => {
     const w = mountWithApp(CustomInboundDialog);
     await flushPromises();

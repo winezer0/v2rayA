@@ -125,6 +125,7 @@ export interface Ports {
     passwordConfigured: boolean;
   };
   allowLocalHostAccess?: boolean;
+  allowLANConn?: boolean;
 }
 
 export interface PortsUpdate extends Omit<Ports, "localAuthentication"> {
@@ -152,6 +153,20 @@ export interface CustomInbound {
   password: string;
   clientId?: string;
 }
+
+export type LocalInboundShareTarget =
+  "socks5" | "http" | "socks5WithPac" | "httpWithPac";
+
+export type InboundShareTarget = {
+  name: string;
+  protocol: CustomInbound["protocol"];
+  port: number;
+  allowLANConn: boolean;
+  credentialsIncluded: boolean;
+} & (
+  | { kind: "custom"; tag: string }
+  | { kind: "local"; target: LocalInboundShareTarget }
+);
 
 export interface DnsRule {
   server: string;

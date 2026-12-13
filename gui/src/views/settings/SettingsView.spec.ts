@@ -7,6 +7,7 @@ import {
   getDnsRules,
   getCustomInbound,
   getOutbounds,
+  getPorts,
   getRemoteGFWListVersion,
   getSetting,
   putSetting,
@@ -25,6 +26,7 @@ vi.mock("@/api", () => ({
   putSetting: vi.fn(),
   getDnsRules: vi.fn(),
   getOutbounds: vi.fn(),
+  getPorts: vi.fn(),
   putDnsRules: vi.fn(),
 }));
 
@@ -72,6 +74,19 @@ beforeEach(() => {
   vi.mocked(getDnsRules).mockResolvedValue({ rules: [] });
   vi.mocked(getCustomInbound).mockResolvedValue({ inbounds: [] });
   vi.mocked(getOutbounds).mockResolvedValue({ outbounds: ["proxy"] });
+  vi.mocked(getPorts).mockResolvedValue({
+    socks5: 0,
+    http: 0,
+    socks5WithPac: 0,
+    httpWithPac: 0,
+    api: { port: 0, services: [] },
+    allowLANConn: false,
+    localAuthentication: {
+      enabled: false,
+      username: "",
+      passwordConfigured: false,
+    },
+  });
 });
 afterEach(() => {
   closeAllDialogs();

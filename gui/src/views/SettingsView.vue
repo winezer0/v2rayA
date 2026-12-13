@@ -22,6 +22,7 @@ import {
 import SettingChoice from "./settings/SettingChoice.vue";
 import SettingRow from "./settings/SettingRow.vue";
 import CustomInboundConfigCard from "./settings/CustomInboundConfigCard.vue";
+import LocalInboundShareRows from "./settings/LocalInboundShareRows.vue";
 
 defineOptions({ name: "SettingsView" });
 const { t } = useI18n();
@@ -40,6 +41,7 @@ const {
   remoteGFWListVersion,
 } = settings;
 const saving = ref(false);
+const localInboundShares = ref<{ refresh: () => Promise<void> } | null>(null);
 function probeURLRule(value: string): true | string {
   if (!value) return true;
   try {
@@ -207,7 +209,8 @@ async function openDns() {
 }
 async function openPorts() {
   const { default: PortsDialog } = await import("@/dialogs/settings/Ports.vue");
-  open(PortsDialog, {}, { width: 520 });
+  const changed = await open(PortsDialog, {}, { width: 520 }).result;
+  if (changed) await localInboundShares.value?.refresh();
 }
 async function openAbout() {
   const { default: AboutDialog } = await import("./settings/AboutDialog.vue");
@@ -220,6 +223,7 @@ async function save() {
   saving.value = true;
   try {
     await settings.save();
+    await localInboundShares.value?.refresh();
     notify.success(t("setting.saved"));
   } catch (err) {
     notify.warning(t("setting.saveFailed", { message: errorText(err) }));
@@ -366,6 +370,7 @@ defineExpose({ sync: () => settings.load() });
           action
           @click="openPorts"
         />
+        <LocalInboundShareRows ref="localInboundShares" />
       </v-list>
 
       <CustomInboundConfigCard class="mb-4" />

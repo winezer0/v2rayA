@@ -1,4 +1,4 @@
-// One function per backend operation (method + path), 40 in all, named
+// One function per backend operation (method + path), 42 in all, named
 // <method><Path>. Bodies and queries are what the old components sent, so
 // the recorded requests match byte for byte; types narrow them where the
 // backend's Go types are known (types.ts) and stay open elsewhere.
@@ -16,6 +16,7 @@ import type {
   DnsRulesResponse,
   Ports,
   PortsUpdate,
+  LocalInboundShareTarget,
   Setting,
   SettingResponse,
   TouchResponse,
@@ -159,6 +160,8 @@ export const getCustomInbound = () =>
   call<{ inbounds: CustomInbound[] }>({ url: "customInbound", method: "get" });
 export const postCustomInbound = (body: CustomInbound) =>
   call<unknown>({ url: "customInbound", method: "post", data: body });
+export const putCustomInbound = (body: CustomInbound) =>
+  call<unknown>({ url: "customInbound", method: "put", data: body });
 export const postCustomInboundShare = (body: {
   tag: string;
   address: string;
@@ -169,6 +172,12 @@ export const postCustomInboundShare = (body: {
     method: "post",
     data: body,
   });
+export const postLocalInboundShare = (body: {
+  target: LocalInboundShareTarget;
+  address: string;
+  remarks: string;
+}) =>
+  call<{ link: string }>({ url: "ports/share", method: "post", data: body });
 export const getCustomInboundShareAddresses = () =>
   call<{ addresses: { interfaceName: string; ip: string }[] }>({
     url: "customInbound/shareAddresses",

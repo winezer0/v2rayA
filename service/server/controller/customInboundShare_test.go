@@ -67,6 +67,178 @@ func TestBuildShadowsocksCustomInboundShareLinkUsesCanonicalClientFormat(t *test
 	}
 }
 
+func TestBuildCustomInboundShareLinkSupportsSocksAndHTTP(t *testing.T) {
+	tests := []struct {
+		name     string
+		protocol string
+		parse    func(string) (string, string, string, error)
+	}{
+		{
+			name:     "SOCKS5",
+			protocol: "socks",
+			parse: func(link string) (string, string, string, error) {
+				value, err := serverObj.ParseSocksURL(link)
+				if err != nil {
+					return "", "", "", err
+				}
+				return value.Protocol, value.Username, value.Password, nil
+			},
+		},
+		{
+			name:     "HTTP proxy",
+			protocol: "http",
+			parse: func(link string) (string, string, string, error) {
+				value, err := serverObj.ParseHttpURL(link)
+				if err != nil {
+					return "", "", "", err
+				}
+				return value.Protocol, value.Username, value.Password, nil
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			inbound := configure.CustomInbound{
+				Tag: tt.name, Protocol: tt.protocol, Port: 28390,
+				Username: "user:name", Password: "p@ss:word",
+			}
+			link, err := buildCustomInboundShareLink(inbound, "proxy.example.com", "custom proxy")
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantProtocol := "socks5"
+			if tt.protocol == "http" {
+				wantProtocol = "http"
+				if !strings.HasPrefix(link, "http-proxy://") {
+					t.Fatalf("HTTP share link must use the unambiguous http-proxy scheme: %q", link)
+				}
+			}
+			protocol, username, password, err := tt.parse(link)
+			if err != nil {
+				t.Fatalf("parse generated link %q: %v", link, err)
+			}
+			if protocol != wantProtocol || username != inbound.Username || password != inbound.Password {
+				t.Fatalf("generated credentials or protocol differ: %q %q %q", protocol, username, password)
+			}
+		})
+	}
+}
+
+func TestBuildLocalInboundShareLinkUsesSavedAuthenticationAndEnabledPorts(t *testing.T) {
+	ports := configure.Ports{
+		Socks5:        28391,
+		Http:          28392,
+		Socks5WithPac: 28393,
+		HttpWithPac:   28394,
+		LocalAuthentication: configure.LocalAuthentication{
+			Enabled: true, Username: "local-user", Password: "local-password",
+		},
+	}
+	tests := []struct {
+		target   string
+		prefix   string
+		port     int
+		protocol string
+	}{
+		{target: "socks5", prefix: "socks5://", port: ports.Socks5, protocol: "socks5"},
+		{target: "http", prefix: "http-proxy://", port: ports.Http, protocol: "http"},
+		{target: "socks5WithPac", prefix: "socks5://", port: ports.Socks5WithPac, protocol: "socks5"},
+		{target: "httpWithPac", prefix: "http-proxy://", port: ports.HttpWithPac, protocol: "http"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.target, func(t *testing.T) {
+			link, err := buildLocalInboundShareLink(ports, tt.target, "proxy.example.com", "local proxy")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.HasPrefix(link, tt.prefix) {
+				t.Fatalf("link %q does not use scheme %q", link, tt.prefix)
+			}
+			if tt.protocol == "socks5" {
+				parsed, err := serverObj.ParseSocksURL(link)
+				if err != nil {
+					t.Fatalf("parse generated link: %v", err)
+				}
+				if parsed.Port != tt.port || parsed.Username != "local-user" || parsed.Password != "local-password" {
+					t.Fatalf("wrong local SOCKS share payload: %+v", parsed)
+				}
+			} else {
+				parsed, err := serverObj.ParseHttpURL(link)
+				if err != nil {
+					t.Fatalf("parse generated link: %v", err)
+				}
+				if parsed.Port != tt.port || parsed.Username != "local-user" || parsed.Password != "local-password" {
+					t.Fatalf("wrong local HTTP share payload: %+v", parsed)
+				}
+			}
+		})
+	}
+
+	ports.LocalAuthentication.Enabled = false
+	link, err := buildLocalInboundShareLink(ports, "socks5", "proxy.example.com", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := serverObj.ParseSocksURL(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.Username != "" || parsed.Password != "" {
+		t.Fatalf("disabled local authentication was included in link: %+v", parsed)
+	}
+
+	ports.Socks5 = 0
+	if _, err := buildLocalInboundShareLink(ports, "socks5", "proxy.example.com", ""); err == nil {
+		t.Fatal("disabled local inbound unexpectedly produced a link")
+	}
+}
+
+func TestPostLocalInboundShareUsesStoredPortAndCredentials(t *testing.T) {
+	previous := *configure.GetPortsNotNil()
+	ports := configure.Ports{
+		Socks5: 28397,
+		LocalAuthentication: configure.LocalAuthentication{
+			Enabled: true, Username: "stored-user", Password: "stored-password",
+		},
+	}
+	if err := configure.SetPorts(&ports); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := configure.SetPorts(&previous); err != nil {
+			t.Errorf("restore ports: %v", err)
+		}
+	})
+
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/ports/share", strings.NewReader(
+		`{"target":"socks5","address":"proxy.example.com","remarks":"local proxy"}`,
+	))
+	ctx.Request.Header.Set("Content-Type", "application/json")
+	PostLocalInboundShare(ctx)
+
+	var response struct {
+		Code string `json:"code"`
+		Data struct {
+			Link string `json:"link"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
+		t.Fatalf("decode response: %v; body: %s", err, recorder.Body.String())
+	}
+	if response.Code != "SUCCESS" || !strings.HasPrefix(response.Data.Link, "socks5://") {
+		t.Fatalf("unexpected share response: %s", recorder.Body.String())
+	}
+	parsed, err := serverObj.ParseSocksURL(response.Data.Link)
+	if err != nil {
+		t.Fatalf("parse generated link: %v", err)
+	}
+	if parsed.Port != ports.Socks5 || parsed.Username != "stored-user" || parsed.Password != "stored-password" {
+		t.Fatalf("handler did not use saved port credentials: %+v", parsed)
+	}
+}
+
 func TestBuildCustomInboundShareLinkRejectsInvalidShadowsocksSettings(t *testing.T) {
 	valid := configure.CustomInbound{
 		Tag: "ss-home", Protocol: "shadowsocks", Port: 8388,

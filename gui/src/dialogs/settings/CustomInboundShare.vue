@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import type { CustomInbound } from "@/api/types";
+import type { InboundShareTarget } from "@/api/types";
 import {
   getCustomInboundPublicIP,
   getCustomInboundShareAddresses,
   postCustomInboundShare,
+  postLocalInboundShare,
 } from "@/api";
 import { errorText } from "@/api/errors";
 import SharingDialog from "@/dialogs/Sharing.vue";
@@ -13,7 +14,7 @@ import { useDialog, useNotify } from "@/composables";
 import { normalizeShareAddress } from "@/lib/share";
 
 defineOptions({ name: "CustomInboundShareDialog" });
-const props = defineProps<{ inbound: CustomInbound }>();
+const props = defineProps<{ target: InboundShareTarget }>();
 const emit = defineEmits<{ close: [] }>();
 const { t } = useI18n();
 const { open } = useDialog();
@@ -21,11 +22,24 @@ const notify = useNotify();
 const address = ref("");
 const addressRevision = ref(0);
 const addressOptions = ref<{ interfaceName: string; ip: string }[]>([]);
-const remarks = ref(props.inbound.tag);
+const remarks = ref(props.target.name);
 const errorKey = ref("");
 const saving = ref(false);
 const fetchingPublicIP = ref(false);
-const isShadowsocks = props.inbound.protocol === "shadowsocks";
+const titleKey = computed(() => {
+  switch (props.target.protocol) {
+    case "socks":
+      return "customInbound.shareSocksTitle";
+    case "http":
+      return "customInbound.shareHttpTitle";
+    case "shadowsocks":
+      return "customInbound.shareTitle";
+    case "vmess":
+      return "customInbound.shareVMessTitle";
+    default:
+      return "customInbound.shareTitle";
+  }
+});
 
 onMounted(() => void loadAddressOptions());
 
@@ -77,21 +91,23 @@ async function generate(event: Event) {
   saving.value = true;
   try {
     const normalizedAddress = normalizeShareAddress(address.value);
-    const { link } = await postCustomInboundShare({
-      tag: props.inbound.tag,
+    const request = {
       address: normalizedAddress,
       remarks: remarks.value,
-    });
+    };
+    const { link } =
+      props.target.kind === "custom"
+        ? await postCustomInboundShare({ ...request, tag: props.target.tag })
+        : await postLocalInboundShare({
+            ...request,
+            target: props.target.target,
+          });
     open(
       SharingDialog,
       {
-        title: t(
-          isShadowsocks
-            ? "customInbound.shareTitle"
-            : "customInbound.shareVMessTitle",
-        ),
+        title: t(titleKey.value),
         link,
-        name: `${props.inbound.tag} · ${normalizedAddress}:${props.inbound.port}`,
+        name: `${props.target.name} · ${normalizedAddress}:${props.target.port}`,
         type: "server",
       },
       { width: 480 },
@@ -115,27 +131,21 @@ async function generate(event: Event) {
   <v-card tag="form" rounded="xl" novalidate @submit.prevent="generate">
     <v-card-item class="px-6 pt-6 pb-2">
       <v-card-title class="md3-headline-small pa-0">
-        {{
-          t(
-            isShadowsocks
-              ? "customInbound.shareTitle"
-              : "customInbound.shareVMessTitle",
-          )
-        }}
+        {{ t(titleKey) }}
       </v-card-title>
       <v-card-subtitle class="pa-0 text-wrap" dir="auto">
-        {{ props.inbound.tag }} · {{ props.inbound.port }}
+        {{ props.target.name }} · {{ props.target.port }}
       </v-card-subtitle>
     </v-card-item>
     <v-card-text class="px-6">
       <v-alert
-        :type="props.inbound.allowLANConn ? 'info' : 'warning'"
+        :type="props.target.allowLANConn ? 'info' : 'warning'"
         variant="tonal"
         class="mb-4"
       >
         {{
           t(
-            props.inbound.allowLANConn
+            props.target.allowLANConn
               ? "customInbound.shareListenerLAN"
               : "customInbound.shareLoopbackOnly",
           )
@@ -192,12 +202,17 @@ async function generate(event: Event) {
         dir="auto"
       />
       <v-alert
-        v-if="isShadowsocks"
-        type="info"
+        :type="props.target.credentialsIncluded ? 'info' : 'warning'"
         variant="tonal"
         density="compact"
       >
-        {{ t("customInbound.sharePasswordWarning") }}
+        {{
+          t(
+            props.target.credentialsIncluded
+              ? "customInbound.shareCredentialsWarning"
+              : "customInbound.shareUnauthenticatedWarning",
+          )
+        }}
       </v-alert>
     </v-card-text>
     <v-card-actions class="px-6 pb-4">

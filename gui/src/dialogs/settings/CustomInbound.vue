@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { mdiAutorenew, mdiEye, mdiEyeOff, mdiHelpCircleOutline } from "@mdi/js";
-import { getOutbounds, postCustomInbound } from "@/api";
+import { getOutbounds, postCustomInbound, putCustomInbound } from "@/api";
 import type { CustomInbound } from "@/api/types";
 import { errorText } from "@/api/errors";
 import { useNotify } from "@/composables";
@@ -14,14 +14,16 @@ import {
 } from "@/lib/shadowsocks";
 
 defineOptions({ name: "CustomInboundDialog" });
+const props = defineProps<{ inbound?: CustomInbound }>();
 const emit = defineEmits<{ close: [saved?: boolean] }>();
 const { t } = useI18n();
 const notify = useNotify();
 const outbounds = ref<string[]>([]);
 const loading = ref(true);
-const adding = ref(false);
+const saving = ref(false);
+const isEditing = computed(() => Boolean(props.inbound));
 const showPassword = ref(false);
-const busy = computed(() => loading.value || adding.value);
+const busy = computed(() => loading.value || saving.value);
 const form = ref(emptyForm());
 const isShadowsocks = computed(() => form.value.protocol === "shadowsocks");
 const isVMess = computed(() => form.value.protocol === "vmess");
@@ -65,6 +67,7 @@ function emptyForm() {
     routingARules: "",
     username: "",
     password: "",
+    clientId: "",
     method: "aes-256-gcm" as (typeof shadowsocksInboundMethods)[number],
     udp: true,
     allowLANConn: false,
@@ -76,7 +79,26 @@ onMounted(async () => {
   try {
     const groups = await getOutbounds();
     outbounds.value = groups.outbounds ?? [];
-    form.value.outbound = outbounds.value[0] ?? "";
+    if (props.inbound) {
+      form.value = {
+        tag: props.inbound.tag,
+        protocol: props.inbound.protocol,
+        port: String(props.inbound.port),
+        outbound: props.inbound.outbound,
+        outboundType: props.inbound.outboundType,
+        routingARules: props.inbound.routingARules,
+        username: props.inbound.username,
+        password: props.inbound.password,
+        clientId: props.inbound.clientId ?? "",
+        method: (props.inbound.method ??
+          "aes-256-gcm") as (typeof shadowsocksInboundMethods)[number],
+        udp: props.inbound.udp ?? true,
+        allowLANConn: props.inbound.allowLANConn ?? false,
+        allowLocalHostAccess: props.inbound.allowLocalHostAccess ?? false,
+      };
+    } else {
+      form.value.outbound = outbounds.value[0] ?? "";
+    }
   } catch (err) {
     notify.warning(errorText(err));
   } finally {
@@ -84,7 +106,7 @@ onMounted(async () => {
   }
 });
 
-async function add(event: Event) {
+async function save(event: Event) {
   if (busy.value) return;
   if (!form.value.tag.trim() || !form.value.port) {
     notify.warning(t("customInbound.fillAll"));
@@ -112,9 +134,9 @@ async function add(event: Event) {
     return;
   }
   if (!(event.target as HTMLFormElement).reportValidity()) return;
-  adding.value = true;
+  saving.value = true;
   try {
-    await postCustomInbound({
+    const inbound: CustomInbound = {
       tag: form.value.tag.trim(),
       protocol: form.value.protocol,
       port: Number(form.value.port),
@@ -140,12 +162,17 @@ async function add(event: Event) {
             udp: form.value.udp,
           }
         : {}),
-    });
+      ...(form.value.protocol === "vmess" && form.value.clientId
+        ? { clientId: form.value.clientId }
+        : {}),
+    };
+    if (isEditing.value) await putCustomInbound(inbound);
+    else await postCustomInbound(inbound);
     emit("close", true);
   } catch (err) {
     notify.warning(t("customInbound.saveFailed", { message: errorText(err) }));
   } finally {
-    adding.value = false;
+    saving.value = false;
   }
 }
 
@@ -173,10 +200,10 @@ function generatePassword() {
 </script>
 
 <template>
-  <v-card tag="form" rounded="xl" novalidate @submit.prevent="add">
+  <v-card tag="form" rounded="xl" novalidate @submit.prevent="save">
     <v-card-item class="px-6 pt-6 pb-2">
       <v-card-title class="md3-headline-small pa-0 d-flex align-center ga-1">
-        {{ t("customInbound.addNew") }}
+        {{ t(isEditing ? "customInbound.editTitle" : "customInbound.addNew") }}
         <DocsLink section="inbounds" new-tab />
       </v-card-title>
     </v-card-item>
@@ -193,7 +220,7 @@ function generatePassword() {
             name="tag"
             :label="t('customInbound.tag')"
             :placeholder="t('customInbound.tagPlaceholder')"
-            :disabled="busy"
+            :disabled="busy || isEditing"
             required
           />
         </v-col>
@@ -202,7 +229,7 @@ function generatePassword() {
             v-model="form.protocol"
             :items="protocols"
             :label="t('customInbound.protocol')"
-            :disabled="busy"
+            :disabled="busy || isEditing"
           />
         </v-col>
         <v-col cols="12" sm="6">
@@ -368,17 +395,17 @@ function generatePassword() {
     </v-card-text>
     <v-card-actions class="px-6 pb-4">
       <v-spacer />
-      <v-btn variant="text" :disabled="adding" @click="emit('close')">
+      <v-btn variant="text" :disabled="saving" @click="emit('close')">
         {{ t("operations.close") }}
       </v-btn>
       <v-btn
         type="submit"
         color="primary"
         variant="flat"
-        :loading="adding"
+        :loading="saving"
         :disabled="loading"
       >
-        {{ t("operations.add") }}
+        {{ t(isEditing ? "customInbound.saveChanges" : "operations.add") }}
       </v-btn>
     </v-card-actions>
   </v-card>

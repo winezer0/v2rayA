@@ -28,6 +28,7 @@ vi.mock("@/api", async (importOriginal) => ({
   getCustomInboundShareAddresses: vi.fn(),
   getOutbounds: vi.fn(),
   postCustomInbound: vi.fn(),
+  putCustomInbound: vi.fn(),
 }));
 
 const vmess: CustomInbound = {
@@ -101,6 +102,9 @@ afterEach(() => {
 
 describe("custom inbound configuration card", () => {
   test("shows inbound details and retains the share and delete actions", async () => {
+    vi.mocked(getCustomInbound).mockResolvedValue({
+      inbounds: [vmess, shadowsocks, added],
+    });
     mountCard();
     await flushPromises();
 
@@ -120,6 +124,16 @@ describe("custom inbound configuration card", () => {
         .find(`button[aria-label="${en.operations.delete}: vmess-home"]`)
         .exists(),
     ).toBe(true);
+    expect(
+      wrapper
+        .find(`button[aria-label="${en.customInbound.edit}: vmess-home"]`)
+        .exists(),
+    ).toBe(true);
+    expect(
+      wrapper
+        .find(`button[aria-label="${en.customInbound.share}: socks-home"]`)
+        .exists(),
+    ).toBe(true);
 
     await wrapper
       .get(`button[aria-label="${en.customInbound.share}: vmess-home"]`)
@@ -127,6 +141,29 @@ describe("custom inbound configuration card", () => {
     expect(dialogState.stack.at(-1)?.component.name).toBe(
       "CustomInboundShareDialog",
     );
+    expect(dialogState.stack.at(-1)?.props.target).toMatchObject({
+      kind: "custom",
+      tag: vmess.tag,
+      protocol: "vmess",
+      port: vmess.port,
+      credentialsIncluded: true,
+    });
+  });
+
+  test("opens the selected inbound in edit mode", async () => {
+    mountCard();
+    await flushPromises();
+
+    await wrapper
+      .get(`button[aria-label="${en.customInbound.edit}: ss-home"]`)
+      .trigger("click");
+    await vi.waitFor(() => expect(dialogState.stack).toHaveLength(1));
+
+    expect(dialogState.stack.at(-1)?.component.name).toBe(
+      "CustomInboundDialog",
+    );
+    expect(dialogState.stack.at(-1)?.props.inbound).toEqual(shadowsocks);
+    expect(document.body.textContent).toContain(en.customInbound.editTitle);
   });
 
   test("opens an add-only form from the first row and refreshes after success", async () => {

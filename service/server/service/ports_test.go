@@ -48,6 +48,32 @@ func TestUpdatePortsPreservesOptionsForOlderClientsAndMasksPassword(t *testing.T
 	}
 }
 
+func TestGetPortsViewReportsSavedListenerScope(t *testing.T) {
+	previous := *configure.GetSettingNotNil()
+	setting := previous
+	setting.PortSharing = true
+	if err := configure.SetSetting(&setting); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := configure.SetSetting(&previous); err != nil {
+			t.Errorf("restore setting: %v", err)
+		}
+	})
+
+	view := GetPortsView()
+	if !view.AllowLANConn {
+		t.Fatal("ports view did not expose the saved LAN listener scope")
+	}
+	encoded, err := json.Marshal(view)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(encoded), `"allowLANConn":true`) {
+		t.Fatalf("ports view omitted the listener scope: %s", encoded)
+	}
+}
+
 func TestUpdatePortsRetainsAndClearsStoredPasswordExplicitly(t *testing.T) {
 	previous := *configure.GetPortsNotNil()
 	initial := configure.Ports{}

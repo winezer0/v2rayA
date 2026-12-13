@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { mdiDeleteOutline, mdiLockOutline, mdiShareVariant } from "@mdi/js";
+import {
+  mdiDeleteOutline,
+  mdiLockOutline,
+  mdiPencilOutline,
+  mdiShareVariant,
+} from "@mdi/js";
 import { deleteCustomInbound, getCustomInbound } from "@/api";
-import type { CustomInbound } from "@/api/types";
+import type { CustomInbound, InboundShareTarget } from "@/api/types";
 import { errorText } from "@/api/errors";
 import { useConfirm, useDialog, useNotify } from "@/composables";
 import DocsLink from "@/components/DocsLink.vue";
@@ -19,7 +24,9 @@ const inbounds = ref<CustomInbound[]>([]);
 const loading = ref(true);
 const openingForm = ref(false);
 const deleting = ref<string | null>(null);
-const busy = computed(() => loading.value || deleting.value !== null);
+const busy = computed(
+  () => loading.value || openingForm.value || deleting.value !== null,
+);
 
 onMounted(() => void loadInbounds());
 
@@ -36,12 +43,24 @@ async function loadInbounds() {
 }
 
 async function addInbound() {
+  await openForm();
+}
+
+async function editInbound(inbound: CustomInbound) {
+  await openForm(inbound);
+}
+
+async function openForm(inbound?: CustomInbound) {
   if (openingForm.value) return;
   openingForm.value = true;
   try {
     const { default: CustomInboundDialog } =
       await import("@/dialogs/settings/CustomInbound.vue");
-    const handle = open<boolean>(CustomInboundDialog, {}, { width: 640 });
+    const handle = open<boolean>(
+      CustomInboundDialog,
+      { inbound },
+      { width: 640 },
+    );
     if (await handle.result) await loadInbounds();
   } catch (err) {
     notify.warning(errorText(err));
@@ -51,7 +70,16 @@ async function addInbound() {
 }
 
 function share(item: CustomInbound) {
-  open(CustomInboundShareDialog, { inbound: item }, { width: 480 });
+  const target: InboundShareTarget = {
+    kind: "custom",
+    tag: item.tag,
+    name: item.tag,
+    protocol: item.protocol,
+    port: item.port,
+    allowLANConn: Boolean(item.allowLANConn),
+    credentialsIncluded: true,
+  };
+  open(CustomInboundShareDialog, { target }, { width: 480 });
 }
 
 async function remove(tag: string) {
@@ -154,7 +182,6 @@ async function remove(tag: string) {
       </template>
       <template #append>
         <v-btn
-          v-if="item.protocol === 'shadowsocks' || item.protocol === 'vmess'"
           :icon="mdiShareVariant"
           variant="text"
           size="40"
@@ -165,6 +192,19 @@ async function remove(tag: string) {
           <v-icon :icon="mdiShareVariant" size="20" />
           <v-tooltip activator="parent">{{
             t("customInbound.share")
+          }}</v-tooltip>
+        </v-btn>
+        <v-btn
+          :icon="mdiPencilOutline"
+          variant="text"
+          size="40"
+          :aria-label="`${t('customInbound.edit')}: ${item.tag}`"
+          :disabled="busy"
+          @click="editInbound(item)"
+        >
+          <v-icon :icon="mdiPencilOutline" size="20" />
+          <v-tooltip activator="parent">{{
+            t("customInbound.edit")
           }}</v-tooltip>
         </v-btn>
         <v-btn

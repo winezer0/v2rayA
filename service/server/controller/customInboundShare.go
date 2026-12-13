@@ -11,6 +11,7 @@ import (
 	"github.com/v2rayA/v2rayA/common"
 	"github.com/v2rayA/v2rayA/db/configure"
 	"github.com/v2rayA/v2rayA/kernel/serverObj"
+	"github.com/v2rayA/v2rayA/server/service"
 )
 
 type customInboundShareRequest struct {
@@ -50,23 +51,52 @@ func PostCustomInboundShare(ctx *gin.Context) {
 	common.ResponseSuccess(ctx, gin.H{"link": link})
 }
 
+type localInboundShareRequest struct {
+	Target  string `json:"target"`
+	Address string `json:"address"`
+	Remarks string `json:"remarks"`
+}
+
+func PostLocalInboundShare(ctx *gin.Context) {
+	var req localInboundShareRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		common.ResponseError(ctx, badRequest("local inbound share", fmt.Errorf("request body is not valid JSON: %v", err)))
+		return
+	}
+	link, err := buildLocalInboundShareLink(service.GetPorts(), req.Target, req.Address, req.Remarks)
+	if err != nil {
+		common.ResponseError(ctx, common.Coded("LOCAL_INBOUND_SHARE_INVALID", logError(err), map[string]interface{}{"target": req.Target}))
+		return
+	}
+	common.ResponseSuccess(ctx, gin.H{"link": link})
+}
+
 func buildCustomInboundShareLink(inbound configure.CustomInbound, rawAddress, rawRemarks string) (string, error) {
 	if inbound.Port < 1 || inbound.Port > 65535 {
 		return "", fmt.Errorf("inbound %q has an invalid port", inbound.Tag)
 	}
-	if utf8.RuneCountInString(strings.TrimSpace(rawRemarks)) > 200 {
-		return "", fmt.Errorf("remarks may contain at most 200 characters")
-	}
-	address, err := normalizeCustomInboundShareAddress(rawAddress)
+	address, remarks, err := normalizeShareDetails(rawAddress, rawRemarks, inbound.Tag)
 	if err != nil {
 		return "", err
 	}
-	remarks := strings.TrimSpace(rawRemarks)
-	if remarks == "" {
-		remarks = inbound.Tag
-	}
 	var link string
 	switch inbound.Protocol {
+	case "socks":
+		if strings.TrimSpace(inbound.Username) == "" || strings.TrimSpace(inbound.Password) == "" {
+			return "", fmt.Errorf("inbound %q needs both a username and a password to share", inbound.Tag)
+		}
+		link = (&serverObj.SOCKS{
+			Name: remarks, Server: address, Port: inbound.Port,
+			Username: inbound.Username, Password: inbound.Password, Protocol: "socks5",
+		}).ExportToURL()
+	case "http":
+		if strings.TrimSpace(inbound.Username) == "" || strings.TrimSpace(inbound.Password) == "" {
+			return "", fmt.Errorf("inbound %q needs both a username and a password to share", inbound.Tag)
+		}
+		link = (&serverObj.HTTP{
+			Name: remarks, Server: address, Port: inbound.Port,
+			Username: inbound.Username, Password: inbound.Password, Protocol: "http-proxy",
+		}).ExportToURL()
 	case "shadowsocks":
 		method := strings.ToLower(strings.TrimSpace(inbound.Method))
 		if !configure.IsSupportedSSInboundMethod(method) || !configure.IsValidSSInboundPassword(method, inbound.Password) {
@@ -101,6 +131,70 @@ func buildCustomInboundShareLink(inbound configure.CustomInbound, rawAddress, ra
 		return "", fmt.Errorf("failed to create a share link for inbound %q", inbound.Tag)
 	}
 	return link, nil
+}
+
+func buildLocalInboundShareLink(ports configure.Ports, target, rawAddress, rawRemarks string) (string, error) {
+	protocol := ""
+	port := 0
+	switch target {
+	case "socks5":
+		protocol, port = "socks", ports.Socks5
+	case "http":
+		protocol, port = "http", ports.Http
+	case "socks5WithPac":
+		protocol, port = "socks", ports.Socks5WithPac
+	case "httpWithPac":
+		protocol, port = "http", ports.HttpWithPac
+	default:
+		return "", fmt.Errorf("unsupported local inbound target %q", target)
+	}
+	if port < 1 || port > 65535 {
+		return "", fmt.Errorf("local inbound %q is disabled or has an invalid port", target)
+	}
+	address, remarks, err := normalizeShareDetails(rawAddress, rawRemarks, target)
+	if err != nil {
+		return "", err
+	}
+	username, password := "", ""
+	if ports.LocalAuthentication.Enabled {
+		username = ports.LocalAuthentication.Username
+		password = ports.LocalAuthentication.Password
+		if err := configure.ValidateLocalAuthentication(username, password); err != nil {
+			return "", fmt.Errorf("local inbound authentication is enabled but invalid: %w", err)
+		}
+	}
+	var link string
+	switch protocol {
+	case "socks":
+		link = (&serverObj.SOCKS{
+			Name: remarks, Server: address, Port: port,
+			Username: username, Password: password, Protocol: "socks5",
+		}).ExportToURL()
+	case "http":
+		link = (&serverObj.HTTP{
+			Name: remarks, Server: address, Port: port,
+			Username: username, Password: password, Protocol: "http-proxy",
+		}).ExportToURL()
+	}
+	if link == "" {
+		return "", fmt.Errorf("failed to create a share link for local inbound %q", target)
+	}
+	return link, nil
+}
+
+func normalizeShareDetails(rawAddress, rawRemarks, fallbackRemarks string) (string, string, error) {
+	if utf8.RuneCountInString(strings.TrimSpace(rawRemarks)) > 200 {
+		return "", "", fmt.Errorf("remarks may contain at most 200 characters")
+	}
+	address, err := normalizeCustomInboundShareAddress(rawAddress)
+	if err != nil {
+		return "", "", err
+	}
+	remarks := strings.TrimSpace(rawRemarks)
+	if remarks == "" {
+		remarks = fallbackRemarks
+	}
+	return address, remarks, nil
 }
 
 func normalizeCustomInboundShareAddress(value string) (string, error) {
