@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"math/rand"
 	"net"
 	"net/http"
 	"net/netip"
@@ -24,15 +23,31 @@ type CustomInboundShareAddress struct {
 }
 
 type publicIPProvider struct {
-	name    string
-	url     string
-	ipField string
+	name         string
+	url          string
+	ipField      string
+	responseType publicIPResponseType
 }
+
+type publicIPResponseType uint8
+
+const (
+	publicIPJSON publicIPResponseType = iota
+	publicIPPConlineJSONP
+	publicIPText
+)
 
 var publicIPProviders = []publicIPProvider{
 	{name: "ipify", url: "https://api.ipify.org?format=json", ipField: "ip"},
 	{name: "seeip", url: "https://api.seeip.org/jsonip", ipField: "ip"},
 	{name: "ipconfig", url: "https://ipconfig.io/json", ipField: "ip"},
+	{name: "ip-api", url: "http://ip-api.com/json?fields=query", ipField: "query"},
+	{name: "PConline", url: "https://whois.pconline.com.cn/ipJson.jsp", ipField: "ip", responseType: publicIPPConlineJSONP},
+	{name: "IP2Location", url: "https://api.ip2location.io/", ipField: "ip"},
+	{name: "ident.me", url: "https://4.ident.me/json", ipField: "ip"},
+	{name: "icanhazip", url: "https://ipv4.icanhazip.com", responseType: publicIPText},
+	{name: "ifconfig.me", url: "https://ifconfig.me/ip", responseType: publicIPText},
+	{name: "ipinfo", url: "https://v4.api.ipinfo.io/ip", responseType: publicIPText},
 }
 
 var nonPublicIPv4Prefixes = []netip.Prefix{
@@ -48,8 +63,7 @@ var nonPublicIPv4Prefixes = []netip.Prefix{
 }
 
 const (
-	publicIPRequestTimeout = 4 * time.Second
-	publicIPLookupTimeout  = 12 * time.Second
+	publicIPRequestTimeout = 10 * time.Second
 	maxPublicIPResponse    = 64 * 1024
 )
 
@@ -119,26 +133,19 @@ func eligibleShareAddressIP(ip net.IP) bool {
 }
 
 func GetCustomInboundPublicIP(ctx context.Context) (string, error) {
-	lookupCtx, cancel := context.WithTimeout(ctx, publicIPLookupTimeout)
-	defer cancel()
-
 	client := directPublicIPHTTPClient(v2ray.IsTransparentOn(configure.GetSettingNotNil()))
-	defer client.CloseIdleConnections()
-	return fetchCustomInboundPublicIP(lookupCtx, client, publicIPProviders, rand.Intn)
+	return fetchCustomInboundPublicIP(ctx, client, publicIPProviders)
 }
 
 func directPublicIPHTTPClient(bypassTransparentProxy bool) *http.Client {
-	dialer := httpClient.DirectDialer(publicIPRequestTimeout, bypassTransparentProxy)
+	dialer := httpClient.DirectDialer(0, bypassTransparentProxy)
 	return &http.Client{
 		Transport: &http.Transport{
 			// A nil proxy ignores HTTP_PROXY; the dialer bypasses v2rayA interception.
-			Proxy:                 nil,
-			DialContext:           dialer.DialContext,
-			TLSHandshakeTimeout:   publicIPRequestTimeout,
-			ResponseHeaderTimeout: publicIPRequestTimeout,
-			DisableKeepAlives:     true,
+			Proxy:             nil,
+			DialContext:       dialer.DialContext,
+			DisableKeepAlives: true,
 		},
-		Timeout: publicIPRequestTimeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
@@ -149,47 +156,67 @@ func fetchCustomInboundPublicIP(
 	ctx context.Context,
 	client *http.Client,
 	providers []publicIPProvider,
-	chooseStart func(int) int,
 ) (string, error) {
 	if len(providers) == 0 {
 		return "", fmt.Errorf("no public IP providers are configured")
 	}
-	start := chooseStart(len(providers))
-	if start < 0 || start >= len(providers) {
-		return "", fmt.Errorf("public IP provider selector returned an invalid index")
+	queryCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	type providerResult struct {
+		provider string
+		ip       string
+		failure  string
 	}
+	results := make(chan providerResult, len(providers))
+	for _, provider := range providers {
+		provider := provider
+		go func() {
+			requestCtx, cancelRequest := context.WithTimeout(queryCtx, publicIPRequestTimeout)
+			defer cancelRequest()
+			req, err := http.NewRequestWithContext(requestCtx, http.MethodGet, provider.url, nil)
+			if err != nil {
+				results <- providerResult{provider: provider.name, failure: "invalid endpoint"}
+				return
+			}
+			if provider.responseType == publicIPText {
+				req.Header.Set("Accept", "text/plain")
+			} else {
+				req.Header.Set("Accept", "application/json")
+			}
+			resp, err := client.Do(req)
+			if resp != nil && resp.Body != nil {
+				defer resp.Body.Close()
+			}
+			if err != nil {
+				results <- providerResult{provider: provider.name, failure: "request failed"}
+				return
+			}
+			ip, err := parseCustomInboundPublicIP(resp, provider)
+			if err != nil {
+				results <- providerResult{provider: provider.name, failure: "invalid response"}
+				return
+			}
+			results <- providerResult{provider: provider.name, ip: ip}
+		}()
+	}
+
 	failures := make([]string, 0, len(providers))
-	for offset := range len(providers) {
-		if err := ctx.Err(); err != nil {
-			return "", err
+	for completed := 0; completed < len(providers); {
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case result := <-results:
+			completed++
+			if result.failure == "" {
+				return result.ip, nil
+			}
+			failures = append(failures, result.provider+": "+result.failure)
 		}
-		provider := providers[(start+offset)%len(providers)]
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, provider.url, nil)
-		if err != nil {
-			failures = append(failures, provider.name+": invalid endpoint")
-			continue
-		}
-		req.Header.Set("Accept", "application/json")
-		resp, err := client.Do(req)
-		if err != nil {
-			failures = append(failures, provider.name+": request failed")
-			continue
-		}
-		ip, responseErr := parseCustomInboundPublicIP(resp, provider.ipField)
-		_ = resp.Body.Close()
-		if responseErr != nil {
-			failures = append(failures, provider.name+": invalid response")
-			continue
-		}
-		return ip, nil
-	}
-	if err := ctx.Err(); err != nil {
-		return "", err
 	}
 	return "", fmt.Errorf("could not obtain a public IP from any provider (%s)", strings.Join(failures, ", "))
 }
 
-func parseCustomInboundPublicIP(resp *http.Response, field string) (string, error) {
+func parseCustomInboundPublicIP(resp *http.Response, provider publicIPProvider) (string, error) {
 	if resp == nil || resp.Body == nil {
 		return "", fmt.Errorf("provider returned no response")
 	}
@@ -203,6 +230,27 @@ func parseCustomInboundPublicIP(resp *http.Response, field string) (string, erro
 	if len(body) > maxPublicIPResponse {
 		return "", fmt.Errorf("provider response is too large")
 	}
+	var value string
+	switch provider.responseType {
+	case publicIPJSON:
+		value, err = parsePublicIPJSON(body, provider.ipField)
+	case publicIPPConlineJSONP:
+		value, err = parsePConlinePublicIPJSONP(body, provider.ipField)
+	case publicIPText:
+		value = strings.TrimSpace(strings.TrimPrefix(string(body), "\ufeff"))
+	default:
+		return "", fmt.Errorf("unsupported public IP response format")
+	}
+	if err != nil {
+		return "", err
+	}
+	if !isPublicIPv4(value) {
+		return "", fmt.Errorf("provider returned an invalid public IP")
+	}
+	return net.ParseIP(strings.TrimSpace(value)).To4().String(), nil
+}
+
+func parsePublicIPJSON(body []byte, field string) (string, error) {
 	var values map[string]json.RawMessage
 	if err := json.Unmarshal(body, &values); err != nil {
 		return "", err
@@ -211,10 +259,30 @@ func parseCustomInboundPublicIP(resp *http.Response, field string) (string, erro
 	if err := json.Unmarshal(values[field], &value); err != nil {
 		return "", err
 	}
-	if !isPublicIPv4(value) {
-		return "", fmt.Errorf("provider returned an invalid public IP")
+	return value, nil
+}
+
+func parsePConlinePublicIPJSONP(body []byte, field string) (string, error) {
+	value := strings.TrimSpace(strings.TrimPrefix(string(body), "\ufeff"))
+	const callback = "IPCallBack("
+	start := strings.Index(value, callback)
+	if start < 0 {
+		return "", fmt.Errorf("invalid PConline JSONP response")
 	}
-	return net.ParseIP(strings.TrimSpace(value)).To4().String(), nil
+	wrapperPrefix := strings.TrimSpace(value[:start])
+	if wrapperPrefix != "" && wrapperPrefix != "if(window.IPCallBack) {" {
+		return "", fmt.Errorf("invalid PConline JSONP wrapper")
+	}
+	response := value[start+len(callback):]
+	end := strings.LastIndex(response, ");")
+	if end < 0 {
+		return "", fmt.Errorf("invalid PConline JSONP response")
+	}
+	trailing := strings.TrimSpace(response[end+2:])
+	if (wrapperPrefix == "" && trailing != "") || (wrapperPrefix != "" && trailing != "}") {
+		return "", fmt.Errorf("invalid PConline JSONP terminator")
+	}
+	return parsePublicIPJSON([]byte(strings.TrimSpace(response[:end])), field)
 }
 
 func isPublicIPv4(value string) bool {
