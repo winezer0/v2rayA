@@ -776,6 +776,7 @@ export default {
   },
   customInbound: {
     title: "ورودی‌های سفارشی اضافی",
+    configurationTitle: "پیکربندی ورودی سفارشی",
     tag: "برچسب (نام توضیح)",
     protocol: "پروتکل",
     port: "پورت",
@@ -822,6 +823,9 @@ export default {
     share: "اشتراک‌گذاری",
     shareTitle: "اشتراک‌گذاری ورودی Shadowsocks",
     shareAddress: "نشانی سرور قابل دسترسی برای کلاینت‌ها",
+    fetchPublicIP: "دریافت IP عمومی",
+    shareAddressListFailed: "بارگیری نشانی‌های رابط شبکه ناموفق بود: {message}",
+    publicIPLookupFailed: "دریافت IP عمومی ناموفق بود: {message}",
     shareAddressPlaceholder: "192.168.1.10 یا proxy.example.com",
     shareAddressHint:
       "نشانی‌ای را وارد کنید که دستگاه‌های کلاینت در شبکه خود برای دسترسی به این دستگاه استفاده می‌کنند. IPv6 پشتیبانی می‌شود.",

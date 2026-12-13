@@ -761,6 +761,7 @@ export default {
   },
   customInbound: {
     title: "额外自定义入站",
+    configurationTitle: "自定义入站配置",
     tag: "标签（备注名称）",
     protocol: "协议",
     port: "端口",
@@ -806,6 +807,9 @@ export default {
     share: "分享",
     shareTitle: "分享 Shadowsocks 入站",
     shareAddress: "客户端可访问的服务器地址",
+    fetchPublicIP: "获取公网 IP",
+    shareAddressListFailed: "无法读取网卡地址：{message}",
+    publicIPLookupFailed: "获取公网 IP 失败：{message}",
     shareAddressPlaceholder: "192.168.1.10 或 proxy.example.com",
     shareAddressHint: "填写客户端所在网络访问本机时使用的地址。支持 IPv6。",
     shareListenerLAN:

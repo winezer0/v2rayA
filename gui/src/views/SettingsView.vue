@@ -21,6 +21,7 @@ import {
 } from "./settings/options";
 import SettingChoice from "./settings/SettingChoice.vue";
 import SettingRow from "./settings/SettingRow.vue";
+import CustomInboundConfigCard from "./settings/CustomInboundConfigCard.vue";
 
 defineOptions({ name: "SettingsView" });
 const { t } = useI18n();
@@ -208,11 +209,6 @@ async function openPorts() {
   const { default: PortsDialog } = await import("@/dialogs/settings/Ports.vue");
   open(PortsDialog, {}, { width: 520 });
 }
-async function openInbounds() {
-  const { default: CustomInboundDialog } =
-    await import("@/dialogs/settings/CustomInbound.vue");
-  open(CustomInboundDialog, {}, { width: 640 });
-}
 async function openAbout() {
   const { default: AboutDialog } = await import("./settings/AboutDialog.vue");
   open(AboutDialog, {}, { width: 840 });
@@ -349,13 +345,9 @@ defineExpose({ sync: () => settings.load() });
           action
           @click="openPorts"
         />
-        <SettingRow
-          :title="t('customInbound.title')"
-          :hint="t('customInbound.hint')"
-          action
-          @click="openInbounds"
-        />
       </v-list>
+
+      <CustomInboundConfigCard class="mb-4" />
 
       <v-list class="mb-4" bg-color="surface-container-low" rounded="xl">
         <v-list-subheader>

@@ -774,6 +774,7 @@ export default {
   },
   customInbound: {
     title: "추가 사용자 지정 인바운드",
+    configurationTitle: "사용자 지정 인바운드 구성",
     tag: "태그 (별칭)",
     protocol: "프로토콜",
     port: "포트",
@@ -820,6 +821,10 @@ export default {
     share: "공유",
     shareTitle: "Shadowsocks 인바운드 공유",
     shareAddress: "클라이언트가 접속할 수 있는 서버 주소",
+    fetchPublicIP: "공인 IP 가져오기",
+    shareAddressListFailed:
+      "네트워크 인터페이스 주소를 불러오지 못했습니다: {message}",
+    publicIPLookupFailed: "공인 IP를 가져오지 못했습니다: {message}",
     shareAddressPlaceholder: "192.168.1.10 또는 proxy.example.com",
     shareAddressHint:
       "클라이언트가 있는 네트워크에서 이 장치에 접속할 때 사용할 주소를 입력하세요. IPv6를 지원합니다.",

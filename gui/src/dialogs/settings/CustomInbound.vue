@@ -1,26 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import {
-  mdiAutorenew,
-  mdiDeleteOutline,
-  mdiEye,
-  mdiEyeOff,
-  mdiHelpCircleOutline,
-  mdiLockOutline,
-  mdiShareVariant,
-} from "@mdi/js";
-import {
-  deleteCustomInbound,
-  getCustomInbound,
-  getOutbounds,
-  postCustomInbound,
-} from "@/api";
+import { mdiAutorenew, mdiEye, mdiEyeOff, mdiHelpCircleOutline } from "@mdi/js";
+import { getOutbounds, postCustomInbound } from "@/api";
 import type { CustomInbound } from "@/api/types";
 import { errorText } from "@/api/errors";
-import { useConfirm, useDialog, useNotify } from "@/composables";
+import { useNotify } from "@/composables";
 import DocsLink from "@/components/DocsLink.vue";
-import CustomInboundShareDialog from "./CustomInboundShare.vue";
 import {
   generateShadowsocksPassword,
   shadowsocksInboundMethods,
@@ -28,21 +14,14 @@ import {
 } from "@/lib/shadowsocks";
 
 defineOptions({ name: "CustomInboundDialog" });
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: [saved?: boolean] }>();
 const { t } = useI18n();
-const confirm = useConfirm();
-const { open } = useDialog();
 const notify = useNotify();
-const inbounds = ref<CustomInbound[]>([]);
 const outbounds = ref<string[]>([]);
 const loading = ref(true);
 const adding = ref(false);
-const deleting = ref<string | null>(null);
-const loadError = ref("");
 const showPassword = ref(false);
-const busy = computed(
-  () => loading.value || adding.value || deleting.value !== null,
-);
+const busy = computed(() => loading.value || adding.value);
 const form = ref(emptyForm());
 const isShadowsocks = computed(() => form.value.protocol === "shadowsocks");
 const isVMess = computed(() => form.value.protocol === "vmess");
@@ -95,18 +74,11 @@ function emptyForm() {
 
 onMounted(async () => {
   try {
-    const [rows, groups] = await Promise.all([
-      getCustomInbound(),
-      getOutbounds(),
-    ]);
-    inbounds.value = rows.inbounds ?? [];
+    const groups = await getOutbounds();
     outbounds.value = groups.outbounds ?? [];
     form.value.outbound = outbounds.value[0] ?? "";
   } catch (err) {
-    loadError.value = t("customInbound.saveFailed", {
-      message: errorText(err),
-    });
-    notify.warning(loadError.value);
+    notify.warning(errorText(err));
   } finally {
     loading.value = false;
   }
@@ -142,7 +114,7 @@ async function add(event: Event) {
   if (!(event.target as HTMLFormElement).reportValidity()) return;
   adding.value = true;
   try {
-    const res = (await postCustomInbound({
+    await postCustomInbound({
       tag: form.value.tag.trim(),
       protocol: form.value.protocol,
       port: Number(form.value.port),
@@ -168,10 +140,8 @@ async function add(event: Event) {
             udp: form.value.udp,
           }
         : {}),
-    })) as { inbounds?: CustomInbound[] };
-    inbounds.value = res.inbounds ?? [];
-    form.value = emptyForm();
-    showPassword.value = false;
+    });
+    emit("close", true);
   } catch (err) {
     notify.warning(t("customInbound.saveFailed", { message: errorText(err) }));
   } finally {
@@ -200,152 +170,22 @@ function generatePassword() {
     notify.warning(t("customInbound.ssMethodInvalid"));
   }
 }
-
-function share(item: CustomInbound) {
-  open(CustomInboundShareDialog, { inbound: item }, { width: 480 });
-}
-
-async function remove(tag: string) {
-  if (busy.value) return;
-  deleting.value = tag;
-  try {
-    if (
-      !(await confirm({
-        message: t("customInbound.deleteConfirm", { tag }),
-        confirmText: t("operations.delete"),
-        cancelText: t("operations.cancel"),
-        destructive: true,
-      }))
-    )
-      return;
-    const res = (await deleteCustomInbound({ tag })) as {
-      inbounds?: CustomInbound[];
-    };
-    inbounds.value = res.inbounds ?? [];
-  } catch (err) {
-    notify.warning(
-      t("customInbound.deleteFailed", { message: errorText(err) }),
-    );
-  } finally {
-    deleting.value = null;
-  }
-}
 </script>
 
 <template>
   <v-card tag="form" rounded="xl" novalidate @submit.prevent="add">
     <v-card-item class="px-6 pt-6 pb-2">
       <v-card-title class="md3-headline-small pa-0 d-flex align-center ga-1">
-        {{ t("customInbound.title") }}
+        {{ t("customInbound.addNew") }}
         <DocsLink section="inbounds" new-tab />
       </v-card-title>
     </v-card-item>
     <v-card-text class="px-6">
-      <v-alert v-if="loadError" type="warning" variant="tonal" class="mb-4">
-        {{ loadError }}
-      </v-alert>
-      <v-skeleton-loader v-if="loading" type="list-item-two-line@2" />
-      <v-list
-        v-else-if="inbounds.length"
-        bg-color="surface-container-low"
-        rounded="lg"
-        class="mb-6 inbound-list"
-      >
-        <v-list-item
-          v-for="item in inbounds"
-          :key="item.tag"
-          :title="item.tag"
-          lines="two"
-        >
-          <template #subtitle>
-            <span class="d-inline-flex flex-wrap align-center ga-2" dir="ltr">
-              <v-chip size="small" variant="tonal">{{
-                item.protocol === "vmess"
-                  ? "VMess"
-                  : item.protocol.toUpperCase()
-              }}</v-chip>
-              <span class="md3-body-medium">{{ item.port }}</span>
-              <v-chip
-                v-if="item.protocol === 'shadowsocks' && item.method"
-                size="small"
-                variant="text"
-                >{{ item.method }}</v-chip
-              >
-              <v-chip
-                v-if="item.protocol === 'shadowsocks'"
-                size="small"
-                variant="text"
-                >{{ item.udp ? "TCP + UDP" : "TCP" }}</v-chip
-              >
-              <v-chip v-if="item.allowLANConn" size="small" variant="tonal">{{
-                t("customInbound.allowLAN")
-              }}</v-chip>
-              <v-chip
-                v-if="item.allowLocalHostAccess"
-                size="small"
-                variant="tonal"
-                >{{ t("customInbound.allowLocalHostAccess") }}</v-chip
-              >
-              <v-icon
-                v-if="item.protocol !== 'shadowsocks' && item.username"
-                :icon="mdiLockOutline"
-                size="18"
-                :aria-label="t('customInbound.authEnabled')"
-                role="img"
-              />
-              <v-chip v-if="item.outbound" size="small" variant="tonal">{{
-                item.outbound
-              }}</v-chip>
-              <v-chip
-                v-if="item.outboundType === 'routingA'"
-                size="small"
-                variant="text"
-                >RoutingA</v-chip
-              >
-            </span>
-          </template>
-          <template #append>
-            <v-btn
-              v-if="
-                item.protocol === 'shadowsocks' || item.protocol === 'vmess'
-              "
-              :icon="mdiShareVariant"
-              variant="text"
-              size="40"
-              :aria-label="`${t('customInbound.share')}: ${item.tag}`"
-              :disabled="busy"
-              @click="share(item)"
-            >
-              <v-icon :icon="mdiShareVariant" size="20" />
-              <v-tooltip activator="parent">{{
-                t("customInbound.share")
-              }}</v-tooltip>
-            </v-btn>
-            <v-btn
-              :icon="mdiDeleteOutline"
-              variant="text"
-              size="40"
-              :aria-label="`${t('operations.delete')}: ${item.tag}`"
-              :disabled="busy"
-              :loading="deleting === item.tag"
-              @click="remove(item.tag)"
-            >
-              <v-icon :icon="mdiDeleteOutline" size="20" />
-              <v-tooltip activator="parent">{{
-                t("operations.delete")
-              }}</v-tooltip>
-            </v-btn>
-          </template>
-        </v-list-item>
-      </v-list>
-      <v-empty-state
-        v-else
-        :text="t('customInbound.empty')"
-        class="mb-4 inbound-list"
+      <v-skeleton-loader
+        v-if="loading"
+        type="list-item-two-line"
+        class="mb-4"
       />
-      <v-card-subtitle class="md3-title-medium pa-0 mb-4">
-        {{ t("customInbound.addNew") }}
-      </v-card-subtitle>
       <v-row dense>
         <v-col cols="12" sm="6">
           <v-text-field
@@ -536,11 +376,7 @@ async function remove(tag: string) {
     </v-card-text>
     <v-card-actions class="px-6 pb-4">
       <v-spacer />
-      <v-btn
-        variant="text"
-        :disabled="adding || deleting !== null"
-        @click="emit('close')"
-      >
+      <v-btn variant="text" :disabled="adding" @click="emit('close')">
         {{ t("operations.close") }}
       </v-btn>
       <v-btn
@@ -548,7 +384,7 @@ async function remove(tag: string) {
         color="primary"
         variant="flat"
         :loading="adding"
-        :disabled="loading || deleting !== null"
+        :disabled="loading"
       >
         {{ t("operations.add") }}
       </v-btn>

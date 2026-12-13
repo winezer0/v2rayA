@@ -169,6 +169,13 @@ export const postCustomInboundShare = (body: {
     method: "post",
     data: body,
   });
+export const getCustomInboundShareAddresses = () =>
+  call<{ addresses: { interfaceName: string; ip: string }[] }>({
+    url: "customInbound/shareAddresses",
+    method: "get",
+  });
+export const getCustomInboundPublicIP = () =>
+  call<{ ip: string }>({ url: "customInbound/publicIP", method: "get" });
 export const deleteCustomInbound = (body: { tag: string }) =>
   call<unknown>({ url: "customInbound", method: "delete", data: body });
 export const getRoutingA = () =>

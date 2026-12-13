@@ -282,6 +282,8 @@ func Run() error {
 		auth.GET("customInbound", controller.GetCustomInbound)
 		auth.POST("customInbound", controller.PostCustomInbound)
 		auth.POST("customInbound/share", controller.PostCustomInboundShare)
+		auth.GET("customInbound/shareAddresses", controller.GetCustomInboundShareAddresses)
+		auth.GET("customInbound/publicIP", controller.GetCustomInboundPublicIP)
 		auth.DELETE("customInbound", controller.DeleteCustomInbound)
 		auth.GET("dnsRules", controller.GetDnsRules)
 		auth.PUT("dnsRules", controller.PutDnsRules)

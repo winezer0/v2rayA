@@ -786,6 +786,7 @@ export default {
   },
   customInbound: {
     title: "Дополнительные пользовательские входы",
+    configurationTitle: "Конфигурация пользовательских входов",
     tag: "Тег (имя примечания)",
     protocol: "Протокол",
     port: "Порт",
@@ -835,6 +836,10 @@ export default {
     share: "Поделиться",
     shareTitle: "Поделиться входящим Shadowsocks",
     shareAddress: "Адрес сервера, доступный клиентам",
+    fetchPublicIP: "Получить публичный IP",
+    shareAddressListFailed:
+      "Не удалось загрузить адреса сетевых интерфейсов: {message}",
+    publicIPLookupFailed: "Не удалось получить публичный IP: {message}",
     shareAddressPlaceholder: "192.168.1.10 или proxy.example.com",
     shareAddressHint:
       "Укажите адрес этого устройства, доступный клиентам в их сети. Поддерживается IPv6.",

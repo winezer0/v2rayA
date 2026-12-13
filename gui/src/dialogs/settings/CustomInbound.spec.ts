@@ -3,43 +3,25 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { enableAutoUnmount, flushPromises } from "@vue/test-utils";
 import type { VueWrapper } from "@vue/test-utils";
 import { mountWithApp } from "@/test/mount";
-import {
-  closeAllDialogs,
-  closeDialog,
-  dialogState,
-} from "@/composables/useDialog";
+import { closeAllDialogs } from "@/composables/useDialog";
 import { closeAllNotices, noticeState } from "@/composables/useNotify";
 import en from "@/locales/en";
 
 const api = vi.hoisted(() => ({
-  getCustomInbound: vi.fn(),
   getOutbounds: vi.fn(),
   postCustomInbound: vi.fn(),
-  deleteCustomInbound: vi.fn(),
 }));
 vi.mock("@/api", () => api);
 
 import CustomInboundDialog from "./CustomInbound.vue";
 
 enableAutoUnmount(afterEach);
-const existing = {
-  tag: "work",
-  protocol: "http",
-  port: 10801,
-  outbound: "PROXY",
-  outboundType: "routingA",
-  routingARules: "default: proxy",
-  username: "user",
-  password: "secret",
-};
 beforeEach(() => {
   vi.resetAllMocks();
   closeAllDialogs();
   closeAllNotices();
-  api.getCustomInbound.mockResolvedValue({ inbounds: [existing] });
   api.getOutbounds.mockResolvedValue({ outbounds: ["PROXY", "OTHER"] });
-  api.postCustomInbound.mockResolvedValue({ inbounds: [existing] });
-  api.deleteCustomInbound.mockResolvedValue({ inbounds: [] });
+  api.postCustomInbound.mockResolvedValue(undefined);
 });
 afterEach(() => {
   closeAllDialogs();
@@ -69,15 +51,10 @@ describe("the custom inbound dialog", () => {
     );
   });
 
-  test("loads inbounds and outbounds, then adds the legacy RoutingA body and refreshes the list", async () => {
+  test("loads outbounds, then adds the legacy RoutingA body", async () => {
     const w = mountWithApp(CustomInboundDialog);
     await flushPromises();
-    expect(api.getCustomInbound).toHaveBeenCalledOnce();
     expect(api.getOutbounds).toHaveBeenCalledOnce();
-    expect(w.get(".inbound-list").text()).toContain("work");
-    expect(w.get(".inbound-list").text()).toContain("10801");
-    expect(w.get(".inbound-list").text()).toContain("HTTP");
-    expect(w.get(".inbound-list").text()).toContain("PROXY");
     const outbound = w
       .findAllComponents({ name: "VSelect" })
       .find((c) => c.props("label") === en.customInbound.outbound)!;
@@ -114,18 +91,10 @@ describe("the custom inbound dialog", () => {
       allowLANConn: true,
       allowLocalHostAccess: true,
     };
-    api.postCustomInbound.mockResolvedValue({ inbounds: [existing, body] });
     await w.get("form").trigger("submit");
     await flushPromises();
     expect(api.postCustomInbound).toHaveBeenCalledWith(body);
-    expect(w.get(".inbound-list").text()).toContain("home");
-    expect(w.get<HTMLInputElement>('input[name="tag"]').element.value).toBe("");
-    expect(
-      w.get<HTMLInputElement>('input[name="password"]').element.value,
-    ).toBe("");
-    expect(w.find('textarea[name="routingARules"]').exists()).toBe(false);
-    expect(outbound.text()).toContain("PROXY");
-    expect(w.emitted("close")).toBeUndefined();
+    expect(w.emitted("close")).toEqual([[true]]);
   });
 
   test("does not submit hidden RoutingA rules in direct mode", async () => {
@@ -154,6 +123,7 @@ describe("the custom inbound dialog", () => {
       allowLANConn: false,
       allowLocalHostAccess: false,
     });
+    expect(w.emitted("close")).toEqual([[true]]);
   });
 
   test("generates both credentials for SOCKS and HTTP inbounds", async () => {
@@ -236,23 +206,10 @@ describe("the custom inbound dialog", () => {
       allowLANConn: true,
       allowLocalHostAccess: false,
     });
+    expect(w.emitted("close")).toEqual([[true]]);
   });
 
   test("adds VMess with independent listener and local-host access settings", async () => {
-    const vmessInbound = {
-      tag: "vmess-lan",
-      protocol: "vmess",
-      port: 10804,
-      allowLANConn: true,
-      allowLocalHostAccess: true,
-      clientId: "26a59650-f7e4-4466-a63d-64737de720b0",
-      outbound: "PROXY",
-      outboundType: "direct",
-      routingARules: "",
-      username: "",
-      password: "",
-    };
-    api.postCustomInbound.mockResolvedValue({ inbounds: [vmessInbound] });
     const w = mountWithApp(CustomInboundDialog);
     await flushPromises();
     await w.get('input[name="tag"]').setValue("vmess-lan");
@@ -288,33 +245,7 @@ describe("the custom inbound dialog", () => {
       allowLANConn: true,
       allowLocalHostAccess: true,
     });
-    expect(w.get(".inbound-list").text()).toContain("VMess");
-    expect(w.get(".inbound-list").text()).toContain(en.customInbound.allowLAN);
-    expect(w.get(".inbound-list").text()).toContain(
-      en.customInbound.allowLocalHostAccess,
-    );
-  });
-
-  test("requires confirmation before deleting and replaces the list with the response", async () => {
-    const w = mountWithApp(CustomInboundDialog);
-    await flushPromises();
-    const remove = () =>
-      w
-        .get(`button[aria-label="${en.operations.delete}: work"]`)
-        .trigger("click");
-    await remove();
-    expect(api.deleteCustomInbound).not.toHaveBeenCalled();
-    expect(dialogState.stack.at(-1)?.props.message).toContain("work");
-    closeDialog(dialogState.stack.at(-1)!.id, false);
-    await flushPromises();
-    expect(api.deleteCustomInbound).not.toHaveBeenCalled();
-    expect(w.get(".inbound-list").text()).toContain("work");
-    await remove();
-    closeDialog(dialogState.stack.at(-1)!.id, true);
-    await flushPromises();
-    expect(api.deleteCustomInbound).toHaveBeenCalledWith({ tag: "work" });
-    expect(w.get(".inbound-list").text()).not.toContain("work");
-    expect(w.get(".inbound-list").text()).toContain(en.customInbound.empty);
+    expect(w.emitted("close")).toEqual([[true]]);
   });
 
   test("validates required fields and retains input after a failed save", async () => {
@@ -347,6 +278,5 @@ describe("the custom inbound dialog", () => {
     expect(w.get<HTMLInputElement>('input[name="tag"]').element.value).toBe(
       "home",
     );
-    expect(w.get(".inbound-list").text()).toContain("work");
   });
 });

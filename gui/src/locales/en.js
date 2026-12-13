@@ -782,6 +782,7 @@ export default {
   },
   customInbound: {
     title: "Additional Custom Inbounds",
+    configurationTitle: "Custom Inbound Configuration",
     tag: "Tag (remark name)",
     protocol: "Protocol",
     port: "Port",
@@ -829,6 +830,10 @@ export default {
     share: "Share",
     shareTitle: "Share Shadowsocks inbound",
     shareAddress: "Server address clients can reach",
+    fetchPublicIP: "Get public IP",
+    shareAddressListFailed:
+      "Could not load network interface addresses: {message}",
+    publicIPLookupFailed: "Could not get public IP: {message}",
     shareAddressPlaceholder: "192.168.1.10 or proxy.example.com",
     shareAddressHint:
       "Enter the address this device uses on the clients' network. IPv6 is supported.",

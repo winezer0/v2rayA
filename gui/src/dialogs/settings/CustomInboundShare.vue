@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import type { CustomInbound } from "@/api/types";
-import { postCustomInboundShare } from "@/api";
+import {
+  getCustomInboundPublicIP,
+  getCustomInboundShareAddresses,
+  postCustomInboundShare,
+} from "@/api";
 import { errorText } from "@/api/errors";
 import SharingDialog from "@/dialogs/Sharing.vue";
 import { useDialog, useNotify } from "@/composables";
@@ -15,10 +19,57 @@ const { t } = useI18n();
 const { open } = useDialog();
 const notify = useNotify();
 const address = ref("");
+const addressRevision = ref(0);
+const addressOptions = ref<{ interfaceName: string; ip: string }[]>([]);
 const remarks = ref(props.inbound.tag);
 const errorKey = ref("");
 const saving = ref(false);
+const fetchingPublicIP = ref(false);
 const isShadowsocks = props.inbound.protocol === "shadowsocks";
+
+onMounted(() => void loadAddressOptions());
+
+async function loadAddressOptions() {
+  try {
+    const { addresses } = await getCustomInboundShareAddresses();
+    addressOptions.value = addresses ?? [];
+  } catch (error) {
+    notify.warning(
+      t("customInbound.shareAddressListFailed", {
+        message: errorText(error),
+      }),
+    );
+  }
+}
+
+function setAddress(value: string) {
+  address.value = value;
+  addressRevision.value++;
+  errorKey.value = "";
+}
+
+function onAddressInput() {
+  addressRevision.value++;
+  errorKey.value = "";
+}
+
+async function fetchPublicIP() {
+  if (fetchingPublicIP.value || saving.value) return;
+  fetchingPublicIP.value = true;
+  const revision = addressRevision.value;
+  try {
+    const { ip } = await getCustomInboundPublicIP();
+    if (addressRevision.value === revision) setAddress(ip);
+  } catch (error) {
+    notify.warning(
+      t("customInbound.publicIPLookupFailed", {
+        message: errorText(error),
+      }),
+    );
+  } finally {
+    fetchingPublicIP.value = false;
+  }
+}
 
 async function generate(event: Event) {
   if (!(event.target as HTMLFormElement).reportValidity()) return;
@@ -106,8 +157,32 @@ async function generate(event: Event) {
             ? [t('customInbound.shareAddressInvalid')]
             : []
         "
-        @update:model-value="errorKey = ''"
+        @update:model-value="onAddressInput"
       />
+      <div
+        class="share-address-options d-flex flex-wrap align-center ga-2 mb-4"
+      >
+        <v-btn
+          type="button"
+          variant="tonal"
+          :loading="fetchingPublicIP"
+          :disabled="saving"
+          @click="fetchPublicIP"
+        >
+          {{ t("customInbound.fetchPublicIP") }}
+        </v-btn>
+        <v-btn
+          v-for="option in addressOptions"
+          :key="`${option.interfaceName}-${option.ip}`"
+          type="button"
+          variant="tonal"
+          class="share-address-option"
+          :disabled="saving"
+          @click="setAddress(option.ip)"
+        >
+          <span dir="ltr">{{ option.interfaceName }} · {{ option.ip }}</span>
+        </v-btn>
+      </div>
       <v-text-field
         v-model="remarks"
         name="remarks"
@@ -136,3 +211,15 @@ async function generate(event: Event) {
     </v-card-actions>
   </v-card>
 </template>
+
+<style scoped>
+.share-address-option {
+  max-width: 100%;
+  text-transform: none;
+}
+
+.share-address-option :deep(.v-btn__content) {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+</style>

@@ -5,6 +5,7 @@ import { defineComponent, h } from "vue";
 import { VApp, VMain } from "vuetify/components";
 import {
   getDnsRules,
+  getCustomInbound,
   getOutbounds,
   getRemoteGFWListVersion,
   getSetting,
@@ -18,6 +19,7 @@ import { mountWithApp } from "@/test/mount";
 import SettingsView from "../SettingsView.vue";
 
 vi.mock("@/api", () => ({
+  getCustomInbound: vi.fn(),
   getSetting: vi.fn(),
   getRemoteGFWListVersion: vi.fn(),
   putSetting: vi.fn(),
@@ -67,6 +69,7 @@ beforeEach(() => {
   });
   vi.mocked(putSetting).mockResolvedValue(undefined);
   vi.mocked(getDnsRules).mockResolvedValue({ rules: [] });
+  vi.mocked(getCustomInbound).mockResolvedValue({ inbounds: [] });
   vi.mocked(getOutbounds).mockResolvedValue({ outbounds: ["proxy"] });
 });
 afterEach(() => {
@@ -110,7 +113,7 @@ async function toggle(label: string, value: boolean) {
 }
 
 describe("settings list", () => {
-  test("groups built-in inbound port settings with proxy settings", async () => {
+  test("places the custom inbound configuration card below proxy settings", async () => {
     await mountPage();
     const sections = wrapper.findAll(".v-list");
     const section = (title: string) =>
@@ -118,13 +121,22 @@ describe("settings list", () => {
         list.find(".v-list-subheader").text().includes(title),
       );
     const proxy = section("Proxy");
+    const inboundConfig = section("Custom Inbound Configuration");
+    const traffic = section("Traffic");
     const more = section("More");
 
     const settingTitles = (list: typeof proxy) =>
       list?.findAll(".v-list-item-title").map((row) => row.text());
 
     expect(settingTitles(proxy)).toContain("Local Mixed Inbound");
-    expect(settingTitles(proxy)).toContain("Additional Custom Inbounds");
+    expect(settingTitles(proxy)).not.toContain("Additional Custom Inbounds");
+    expect(settingTitles(inboundConfig)).toContain(
+      "Additional Custom Inbounds",
+    );
+    expect(sections.indexOf(inboundConfig!)).toBe(sections.indexOf(proxy!) + 1);
+    expect(sections.indexOf(traffic!)).toBe(
+      sections.indexOf(inboundConfig!) + 1,
+    );
     expect(settingTitles(more)).not.toContain("Local Mixed Inbound");
     expect(settingTitles(more)).not.toContain("Additional Custom Inbounds");
   });

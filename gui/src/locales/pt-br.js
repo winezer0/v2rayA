@@ -791,6 +791,7 @@ export default {
   },
   customInbound: {
     title: "Entradas personalizadas adicionais",
+    configurationTitle: "Configuração de entradas personalizadas",
     tag: "Tag (nome de observação)",
     protocol: "Protocolo",
     port: "Porta",
@@ -838,6 +839,10 @@ export default {
     share: "Compartilhar",
     shareTitle: "Compartilhar entrada Shadowsocks",
     shareAddress: "Endereço do servidor acessível pelos clientes",
+    fetchPublicIP: "Obter IP público",
+    shareAddressListFailed:
+      "Não foi possível carregar os endereços das interfaces de rede: {message}",
+    publicIPLookupFailed: "Não foi possível obter o IP público: {message}",
     shareAddressPlaceholder: "192.168.1.10 ou proxy.example.com",
     shareAddressHint:
       "Informe o endereço usado pelos clientes na rede para acessar este dispositivo. IPv6 é compatível.",
