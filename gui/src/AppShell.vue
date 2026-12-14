@@ -62,9 +62,6 @@ import { destinations } from "@/components/destinations";
 import { isSection } from "@/docs";
 import { languages } from "@/components/languages";
 import LoginDialog from "@/dialogs/Login.vue";
-import OnboardingDialog, {
-  shouldShowOnboarding,
-} from "@/dialogs/Onboarding.vue";
 import { onSessionTeardown, setSessionStarter } from "@/session";
 import { setRefresher } from "@/session/refresh";
 import { useAppStore, type Running } from "@/stores/app";
@@ -266,8 +263,6 @@ async function startSession() {
   void getOutbounds()
     .then((r) => {
       store.setOutbounds(r.outbounds);
-      if (shouldShowOnboarding())
-        openDialog(OnboardingDialog, {}, { width: 560 });
     })
     .catch(() => {
       // an expired token: the 401 hook resets the session

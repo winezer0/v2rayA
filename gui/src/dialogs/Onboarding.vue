@@ -1,11 +1,5 @@
-<script lang="ts">
-export function shouldShowOnboarding(): boolean {
-  return localStorage.getItem("onboardingSeen") === null;
-}
-</script>
-
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from "vue";
+import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import {
   mdiBookOpenPageVariantOutline,
@@ -32,13 +26,8 @@ const steps = [
   { key: "start", icon: mdiPower, docs: "transparent-proxy" },
 ] as const;
 
-function markSeen() {
-  localStorage.setItem("onboardingSeen", "1");
-}
-
 function close(finished = false) {
   if (finished) store.view = "dashboard";
-  markSeen();
   emit("close", finished);
 }
 
@@ -57,9 +46,6 @@ async function openRoutingA() {
     await import("@/dialogs/settings/RoutingA.vue");
   open(RoutingADialog, {}, { width: 960 });
 }
-
-// Escape and scrim dismissal remove the component through DialogHost.
-onBeforeUnmount(markSeen);
 </script>
 
 <template>

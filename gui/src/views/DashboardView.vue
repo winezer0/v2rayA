@@ -95,11 +95,7 @@ defineExpose({ sync });
       error
     }}</v-alert>
     <div class="dashboard-grid" :class="{ 'dashboard-grid--wide': wide }">
-      <v-card
-        color="surface-container-low"
-        rounded="xl"
-        class="dashboard-wide pa-4"
-      >
+      <v-card color="surface-container-low" rounded="xl" class="pa-4">
         <div class="d-flex align-center flex-wrap ga-2 mb-3">
           <v-icon :icon="mdiChartLine" size="20" color="on-surface-variant" />
           <h2 class="md3-title-small flex-grow-1">
@@ -372,17 +368,11 @@ defineExpose({ sync });
   padding-top: 12px;
 }
 .dashboard-grid--wide {
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-}
-.dashboard-grid--wide .dashboard-wide {
-  grid-column: span 2;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 @container (width < 536px) {
   .dashboard-grid--wide {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .dashboard-grid--wide .dashboard-wide {
-    grid-column: span 1;
   }
 }
 .dashboard-wrap {

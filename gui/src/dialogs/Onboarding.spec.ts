@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { flushPromises, type VueWrapper } from "@vue/test-utils";
 import DialogHost from "@/components/hosts/DialogHost.vue";
 import { closeAllDialogs, openDialog } from "@/composables/useDialog";
@@ -9,7 +9,7 @@ import en from "@/locales/en";
 import { useAppStore } from "@/stores/app";
 import { mountWithApp } from "@/test/mount";
 import AboutDialog from "@/views/settings/AboutDialog.vue";
-import OnboardingDialog, { shouldShowOnboarding } from "./Onboarding.vue";
+import OnboardingDialog from "./Onboarding.vue";
 
 let host: VueWrapper;
 let tutorial: Omit<VueWrapper, "exists">;
@@ -28,22 +28,12 @@ async function openTutorial() {
   return handle;
 }
 
-beforeEach(() => localStorage.removeItem("onboardingSeen"));
 afterEach(() => {
   closeAllDialogs();
   host?.unmount();
-  localStorage.removeItem("onboardingSeen");
 });
 
 describe("onboarding", () => {
-  test("offers the tutorial only when the seen key is absent", () => {
-    expect(shouldShowOnboarding()).toBe(true);
-    localStorage.setItem("onboardingSeen", "1");
-    expect(shouldShowOnboarding()).toBe(false);
-    localStorage.setItem("onboardingSeen", "0");
-    expect(shouldShowOnboarding()).toBe(false);
-  });
-
   test("starts at import and moves the page and indicator together", async () => {
     await openTutorial();
     const expectStep = (index: number, title: string) => {
@@ -72,7 +62,6 @@ describe("onboarding", () => {
     expectStep(2, en.onboarding.rulesTitle);
     await button(tutorial, en.onboarding.next).trigger("click");
     expectStep(3, en.onboarding.startTitle);
-    expect(localStorage.getItem("onboardingSeen")).toBeNull();
   });
 
   test("opens working import and new-node dialogs without dismissing the tutorial", async () => {
@@ -95,7 +84,6 @@ describe("onboarding", () => {
     await flushPromises();
     expect(host.findComponent(ServerDialog).exists()).toBe(false);
     expect(host.findComponent(OnboardingDialog).exists()).toBe(true);
-    expect(localStorage.getItem("onboardingSeen")).toBeNull();
   });
 
   test("changes the page behind the tutorial, then finishes on the dashboard", async () => {
@@ -104,19 +92,15 @@ describe("onboarding", () => {
     await button(tutorial, en.onboarding.goToProxies).trigger("click");
     expect(useAppStore().view).toBe("proxies");
     expect(host.findComponent(OnboardingDialog).exists()).toBe(true);
-    expect(localStorage.getItem("onboardingSeen")).toBeNull();
     await button(tutorial, en.onboarding.next).trigger("click");
     await button(tutorial, en.onboarding.next).trigger("click");
     await button(tutorial, en.onboarding.finish).trigger("click");
     expect(await handle.result).toBe(true);
     expect(useAppStore().view).toBe("dashboard");
     expect(host.findComponent(OnboardingDialog).exists()).toBe(false);
-    expect(localStorage.getItem("onboardingSeen")).toBe("1");
-    expect(shouldShowOnboarding()).toBe(false);
   });
 
-  test("reopens from About after the tutorial has already been seen", async () => {
-    localStorage.setItem("onboardingSeen", "1");
+  test("opens from About", async () => {
     host = mountWithApp(DialogHost);
     openDialog(AboutDialog);
     await flushPromises();
@@ -131,11 +115,10 @@ describe("onboarding", () => {
         .get(".v-window-item--active h2")
         .text(),
     ).toBe(en.onboarding.importTitle);
-    expect(shouldShowOnboarding()).toBe(false);
   });
 
   test.each(["close", "escape"])(
-    "counts %s dismissal as seen without changing the page",
+    "%s dismissal closes the tutorial without changing the page",
     async (action) => {
       const handle = await openTutorial();
       useAppStore().view = "proxies";
@@ -152,8 +135,6 @@ describe("onboarding", () => {
       }
       await handle.result;
       expect(useAppStore().view).toBe("proxies");
-      expect(localStorage.getItem("onboardingSeen")).toBe("1");
-      expect(shouldShowOnboarding()).toBe(false);
     },
   );
 });
